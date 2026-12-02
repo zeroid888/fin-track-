@@ -2,9 +2,7 @@
 // грузится в index.html ДО основного <script>. state читается только внутри функций.
 
 // ===== Утилиты и валюты =====
-// AUDIT P0-2 [FIXED 2026-05-14] | При невалидном курсе показываем алерт (один раз на валюту) и
-// возвращаем amount как ₽ — не 0! Так дашборд хоть и слегка кривой, но не теряет 175k дохода
-// в ноль. После исправления курса в Балансах всё пересчитается корректно.
+// AUDIT P0-2 [FIXED 2026-05-14] | Невалидный курс: алерт раз на валюту, сумма считается как ₽, а не 0.
 function toRub(amount, currency) {
   if (!currency || currency === 'RUB') return amount;
   const rate = (state.rates && state.rates[currency]);
@@ -215,13 +213,7 @@ function creditMonthlyEq(c) {
   const mult = CREDIT_FREQ_MULT[c.freq || 'monthly'] || 1;
   return (c.monthly || 0) * mult;
 }
-// AUDIT P0-4 [FIXED 2026-05-14] | Амортизация с учётом процентов:
-// monthlyInterest = cr.total * cr.rate / 12 / 100 — сколько съедает ставка
-// principalPaid = payment - monthlyInterest — сколько реально уходит на тело
-// При rate=0 эквивалент старому поведению (principalPaid = payment).
-// Если payment < monthlyInterest (платёж меньше %) — долг растёт, тело не уменьшается.
-// applyCreditPayment возвращает фактически списанную с тела сумму, чтобы вызывающая функция
-// могла записать её в paidTotal и принять решения по UI.
+// AUDIT P0-4 [FIXED 2026-05-14] | Амортизация: в тело идёт платёж минус total*rate/12/100, возвращает списанное с тела.
 function applyCreditPayment(cr, payment) {
   if (!cr || !isFinite(payment) || payment <= 0) return 0;
   const rate = (typeof cr.rate === 'number' && cr.rate > 0) ? cr.rate : 0;
@@ -278,20 +270,14 @@ function totalHabitsMonthly() {
 }
 function totalPlannedCommitments() { return totalExpenses() + totalCredits() + totalGoalsMonthly() + totalHabitsMonthly(); }
 // «Свободный» месячный остаток с учётом зарезервированных доходов (BitZone → квартира и т.п.)
-// AUDIT P0-6 [FIXED 2026-06-01] | Считаем напрямую от totals, а НЕ через freeIncome()/uncoveredExpensesTotal().
-// Earmark-логика при излишке (доход, зарезервированный под расход, кратно его превышает) «теряла» лишнее
-// и уводила free в ложный минус (−88166 при реальных +186834) → ложный «0 ₽/день». Для «свободно на жизнь
-// в месяц» earmark не нужен: free = доход − все месячные обязательства. Earmark-излишек по-прежнему физически
-// копится на балансе как сбережения — это движение денег, не про эту формулу.
+// AUDIT P0-6 [FIXED 2026-06-01] | free = доход минус все обязательства, без earmark-прогона (он терял излишек).
 function free() { return totalIncome() - totalPlannedCommitments(); }
 
 // ===== Транзакции =====
 function currentMonthTransactions() {
   return state.transactions.filter(t => monthKey(t.date) === currentMonthKey());
 }
-// AUDIT P0-3 [FIXED 2026-05-14] | Переводы между своими счетами (категория '🔄 Между своими',
-// созданные convertBetweenBalances() парные транзакции с transferPairId) теперь исключаются —
-// они не должны попадать ни в факт-расход, ни в факт-доход месяца.
+// AUDIT P0-3 [FIXED 2026-05-14] | Переводы между своими (категория или transferPairId) исключены из факта месяца.
 function isTransferTx(t) {
   return t.cat === '🔄 Между своими' || !!t.transferPairId;
 }

@@ -2552,9 +2552,7 @@ let state = {
   goals: [],
   habits: [],        // регулярные привычки: { id, name, emoji, cost, freq, cat, active }  freq: daily|weekdays|weekly|biweekly|semimonthly|monthly
   balances: [],      // { id, name, emoji, amount, currency: 'RUB'|'USD'|'USDT' }
-  // AUDIT P0-1 [FIXED 2026-05-14] | Дефолт обновлён 90 → 75 (snapshot на май 2026, со слов Daniel).
-  // Это только для ПЕРВОЙ установки — на вкладке «Балансы» пользователь переписывает.
-  // Долгосрочно правильно — fetch при первом запуске + индикатор «курс не обновлялся N дней».
+  // AUDIT P0-1 [FIXED 2026-05-14] | Дефолт курса 90 → 75 (снимок на май 2026), только для первой установки.
   rates: { USD: 75, USDT: 75 },
   lastImport: null,
   userRules: [],    // правила автокатегоризации, заданные пользователем через UI «Переразметить контрагентов». { key, cat, createdAt }
@@ -2564,10 +2562,8 @@ let state = {
   lastExportAt: null // ISO-время последнего успешного exportData(); null = бэкапа не было
 };
 
-// AUDIT P0-5 [FIXED 2026-05-14] | save() обёрнут в try/catch + блокировка через __SAVE_BLOCKED__,
-// если load() не смог прочесть данные (см. P0-7). При QuotaExceededError показываем алерт один раз.
-// AUDIT P0-9 [FIXED 2026-05-14] | Подписка на 'storage' добавлена в INIT — при изменении в другой
-// вкладке предлагаем reload. Также пишем updatedAt в state перед save() для будущей diff-логики.
+// AUDIT P0-5 [FIXED 2026-05-14] | try/catch, алерт на QuotaExceededError, блок через __SAVE_BLOCKED__ (P0-7).
+// AUDIT P0-9 [FIXED 2026-05-14] | __updatedAt для storage-listener в INIT.
 function save() {
   if (window.__SAVE_BLOCKED__) {
     console.warn('save() заблокирован: load() не смог прочесть данные. Восстанови из бэкапа.');
@@ -2591,8 +2587,7 @@ function load() {
     try {
       const parsed = JSON.parse(d);
       // 1. Берём всё, что было сохранено, поверх дефолтов
-      // AUDIT P0-8 [FIXED 2026-05-14] | Whitelist разрешённых ключей — мусор/фантомы из бэкапа
-      // в state не попадают. При будущем переименовании поля добавь шаг миграции ниже.
+      // AUDIT P0-8 [FIXED 2026-05-14] | Whitelist ключей: новое поле state добавлять сюда, иначе оно выкидывается.
       const ALLOWED_KEYS = ['incomes', 'expenses', 'transactions', 'credits', 'goals', 'habits', 'balances', 'rates', 'lastImport', 'userRules', 'avgCheckTarget', 'monthlyReviews', 'lastReviewSeen', 'lastExportAt'];
       ALLOWED_KEYS.forEach(k => {
         if (parsed[k] !== undefined) state[k] = parsed[k];
@@ -2608,7 +2603,7 @@ function load() {
       if (!Array.isArray(state.balances)) state.balances = [];
       if (!Array.isArray(state.userRules)) state.userRules = [];
       if (!state.rates || typeof state.rates !== 'object') state.rates = { USD: 75, USDT: 75 };
-      // AUDIT P0-1 [FIXED 2026-05-14] | Парсинг строк + позитивный fallback. Дефолт 75 (см. строку 1586).
+      // AUDIT P0-1 [FIXED 2026-05-14] | Парсинг строк + позитивный fallback 75 (как дефолт state).
       ['USD', 'USDT'].forEach(cur => {
         const v = state.rates[cur];
         if (typeof v === 'number' && isFinite(v) && v > 0) return; // ok
@@ -2744,8 +2739,7 @@ function load() {
         }
       });
     } catch (e) {
-      // AUDIT P0-7 [FIXED 2026-05-14] | Сохраняем битую копию в отдельный ключ для recovery,
-      // блокируем save() через __SAVE_BLOCKED__, показываем алерт пользователю с инструкцией.
+      // AUDIT P0-7 [FIXED 2026-05-14] | Битая копия в отдельный ключ, save() блокируется, алерт с инструкцией.
       console.error('Не удалось загрузить данные:', e);
       try { localStorage.setItem('myfinance_v2_corrupted_' + Date.now(), d); } catch (e2) {}
       window.__SAVE_BLOCKED__ = true;
@@ -2773,9 +2767,7 @@ function fmtCur(n, cur) {
   return cur === 'RUB' || !cur ? `${val} ${sym}` : `${sym}${val}`;
 }
 
-// AUDIT P0-17 [helper esc 2026-05-14] | HTML-эскейп для интерполяции в innerHTML.
-// Применяется точечно в местах с пользовательскими/импортированными строками. Полный аудит
-// всех ${...name} — отдельная задача (см. code-review.html#f-xss).
+// AUDIT P0-17 [FIXED 2026-05-14] | HTML-эскейп для интерполяции пользовательских строк в innerHTML.
 function esc(s) {
   if (s === null || s === undefined) return '';
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2927,13 +2919,7 @@ function uncompleteGoal(id) {
   renderAll();
   toast(`↩︎ «${g.name}» снова в активных`);
 }
-// AUDIT P0-6 [FIXED 2026-06-01] | Раньше earmark-излишек «исчезал» из free()/дневного бюджета: при доходе,
-// зарезервированном под расход и кратно его превышающем (BitZone/тимлид под аренду), earmarkedIncomeTotal
-// вычитался из freeIncome ЦЕЛИКОМ, а покрытие засчитывалось только до суммы расхода — лишнее терялось и
-// «свободно на жизнь» уходило в ложный минус → ложный «0 ₽/день». Теперь free() и habit-affordability считают
-// от totals (доход − обязательства), без earmark-прогона — см. функцию free(). Earmark-излишек по-прежнему
-// физически копится на балансе (BitZone's) как сбережения; freeIncome()/uncoveredExpensesTotal() остались
-// только для earmark-дисплея «план vs факт аренды», не для свободного остатка.
+// AUDIT P0-6 [FIXED 2026-06-01] | free() считает от totals; freeIncome()/uncoveredExpensesTotal() только для earmark-дисплея.
 // TODO (отдельная фича): показать «💎 Излишек earmark за этот месяц: +Y ₽ копится на BitZone's».
 // ===== EARMARKED INCOME =====
 // Доход, зарезервированный под конкретный расход (BitZone → Квартира),
@@ -3455,8 +3441,7 @@ function logIncomeForToday(incomeId) {
   const amtRub = toRub(amtNative, curr);
 
   // Не допускаем дубля за сегодня
-  // AUDIT f-dblclick [FIXED 2026-05-14] | Вместо confirm с default-OK (где промах на мобиле даёт
-  // удвоение) — prompt с обязательным вводом дополнительной суммы. Пустой ввод = отмена.
+  // AUDIT f-dblclick [FIXED 2026-05-14] | Повтор за день только через prompt с ДОП-суммой, пустой ввод = отмена.
   const today = todayIso();
   const already = state.transactions.find(t => t.type === 'income' && t.incomeId === incomeId && t.date === today);
   if (already) {
@@ -3699,15 +3684,8 @@ function addExpense() {
 
 // Готовим список платежей, по которым НАСТУПИЛ или ПРОПУЩЕН срок в текущем месяце.
 // Деньги с баланса НЕ списываем — это решает пользователь через подтверждение в UI.
-// AUDIT P0-11 | "В текущем месяце" — это и есть баг: пропущенные месяцы (3 месяца не открывал app)
-// не догоняются. Их deductionLog пуст за прошлые ключи YYYY-MM, но функция итерирует только
-// todayYm. Баланс BitZone's расходится с реальностью на 3×987₮ ≈ 260k₽, а пользователь видит
-// "лишнюю подушку" и тратит. То же у findPendingCreditDeductions и findPendingIncomes.
-// Фикс: итерировать от min(today, createdDate, today-3 months) до сегодня. См. code-review.html#f-pending.
 function findPendingDeductions() {
-  // AUDIT P0-11 [FIXED 2026-05-14] | Итерируем последние 3 месяца включая текущий, чтобы
-  // догнать пропущенные подтверждения (если не открывал app март-апрель-май, по аренде
-  // покажется 3 списания, не одно). Каждое — отдельная запись pending с своим monthKey.
+  // AUDIT P0-11 [FIXED 2026-05-14] | Итерируем последние 3 месяца, чтобы догнать пропущенные подтверждения.
   const today = new Date();
   const pending = [];
   const monthsToCheck = [];
@@ -3763,12 +3741,6 @@ function findPendingDeductions() {
 }
 
 // Подтверждённое списание (вызывает UI после ответа пользователя)
-// AUDIT P0-12 | Уменьшает bal.amount + пишет deductionLog, НО НЕ создаёт транзакцию в state.transactions.
-// Сравни с applyIncomeReceived — там push в transactions есть. Из-за этого расход исчезает из ленты,
-// графиков, среднего чека, экспорта. Пользователь думает "где аренда?" → добавляет вручную → двойной учёт.
-// См. code-review.html#f-apply-tx.
-// AUDIT P0-13 | Здесь и в applyCreditDeduction нет confirm на уход баланса в минус (в addExpense — есть).
-// Подтверждение списания 987₮ при балансе 200 → −787 без warning. См. code-review.html#f-apply-minus.
 function applyDeduction(expId, monthKey) {
   const exp = state.expenses.find(e => e.id === expId);
   if (!exp) return false;
@@ -3785,8 +3757,7 @@ function applyDeduction(expId, monthKey) {
   }
   bal.amount = Math.round((bal.amount - deduct) * 100) / 100;
   exp.deductionLog.push(monthKey);
-  // AUDIT P0-12 [FIXED 2026-05-14] | Создаём транзакцию в state.transactions — расход теперь виден
-  // в ленте, графиках, среднем чеке, экспорте. Дата — день списания внутри monthKey (YYYY-MM).
+  // AUDIT P0-12 [FIXED 2026-05-14] | Пишем транзакцию на день списания внутри monthKey.
   const [yy, mm] = monthKey.split('-');
   const yNum = parseInt(yy, 10), mNum = parseInt(mm, 10) - 1;
   const dayInMonth = clampDayToMonth(exp.payDay || 1, yNum, mNum);
@@ -3930,10 +3901,7 @@ function payCreditNow(crId) {
   if (!cr) return;
   const input = window.prompt(`Сколько внести в счёт «${cr.name}»? (₽)\nПо умолчанию — один платёж: ${cr.monthly || 0}.`, String(cr.monthly || 0));
   if (input === null) return;
-  // AUDIT P0-16 | parseFloat без удаления пробелов: "10 000" → 10. Списываем 10₽ вместо 10000₽,
-  // долг тоже минус 10. Везде по проекту канон — parseAmount() (он убирает пробелы и NBSP).
-  // Плюс параллельно баг: тут не пушится транзакция в state.transactions (как в applyDeduction).
-  // См. code-review.html#f-paycredit.
+  // Открыто: транзакция в state.transactions здесь не пишется (в отличие от applyDeduction).
   // AUDIT P0-16 [FIXED 2026-05-14] | parseAmount убирает пробелы/NBSP — "10 000" парсится как 10000.
   const amt = parseAmount(input);
   if (!isFinite(amt) || amt <= 0) { alert('Некорректная сумма.'); return; }
@@ -4686,9 +4654,7 @@ function convertBetweenBalances() {
     fromBal.amount = Math.round((fromBal.amount - amt) * 100) / 100;
     toBal.amount = Math.round((toBal.amount + destAmt) * 100) / 100;
 
-    // AUDIT P0-3 [FIXED 2026-05-14] | Парные транзакции переводов — категория «🔄 Между своими» +
-    // transferPairId. Из totalTransactionIncome/Expenses теперь отфильтрованы (см. isTransferTx),
-    // в бюджет не попадают, но остаются в истории.
+    // AUDIT P0-3 [FIXED 2026-05-14] | Пара транзакций с transferPairId: в истории есть, из факта исключены (isTransferTx).
     const pairId = safeId();
     const amtRubFrom = toRub(amt, fromBal.currency);
     const amtRubTo = toRub(destAmt, toBal.currency);
@@ -4735,13 +4701,7 @@ function convertBetweenBalances() {
   }
 }
 
-// AUDIT P0-17 [FIXED 2026-05-14] | Полный проход esc() по render-функциям и импорту CSV/PDF:
-// все ${X.name} / ${X.desc} / ${X.cat} / ${X.emoji} / ${X.id} в innerHTML обёрнуты в esc().
-// Покрыто: renderImportPreview, renderDashboard balance/badSpending, renderHabits,
-// renderIncomes, renderExpenses, renderTransactions, renderCredits, renderGoals, renderRecurring,
-// refreshTransactionBalanceSelect и три варианта option-селектов, renderPendingEventsLists
-// (доходы / расходы / кредиты). Уязвимое место «${p.name} в innerHTML + onclick с id-параметрами»
-// закрыто и для имени, и для id.
+// AUDIT P0-17 [FIXED 2026-05-14] | Проход esc() по основным render-функциям, импорту и pending-events.
 function renderBalances() {
   const list = document.getElementById('balance-list');
   if (!list) return;
@@ -5724,11 +5684,6 @@ function renderDashboard() {
   currentMonthTransactions().filter(isDailySpendTx).forEach(t => {
     cats[t.cat] = (cats[t.cat] || 0) + t.amount;
   });
-  // AUDIT P0-15 | Два бага в одной строке: (1) c.monthly вместо creditMonthlyEq(c) — для
-  // weekly/biweekly недоучёт в 4× (5k/нед показывается как 5k вместо 21.7k); (2) paused-кредитки
-  // тоже плюсуются. totalCredits() выше считает правильно — на одном дашборде total и breakdown
-  // расходятся. Должно быть: activeCredits().forEach(c => cats[...] += creditMonthlyEq(c)).
-  // См. code-review.html#f-cats-credit.
   // AUDIT P0-15 [FIXED 2026-05-14] | activeCredits + creditMonthlyEq для weekly/biweekly + фильтр paused.
   activeCredits().forEach(c => {
     cats['🏦 Кредиты'] = (cats['🏦 Кредиты'] || 0) + creditMonthlyEq(c);
@@ -6067,10 +6022,7 @@ function renderPastPaycheck() {
   const horizonBack = new Date(today.getFullYear(), today.getMonth() - 2, 1);
   (state.incomes || []).forEach(inc => {
     if (inc.freq !== 'semimonthly' && inc.freq !== 'monthly') return;
-    // AUDIT P0-14 [FIXED 2026-05-14] | Для monthly читаем inc.payDay, которого В СХЕМЕ НЕТ — есть только
-    // inc.payDays (массив). Для monthly-зарплат payDays.length === 0 → ранний return →
-    // блок "План прошлой выплаты vs Факт" молча скрыт без ошибки в консоли. Для semimonthly
-    // работает. Фикс: всегда читать inc.payDays. См. code-review.html#f-paydays.
+    // AUDIT P0-14 [FIXED 2026-05-14] | Всегда читаем inc.payDays (поля payDay в схеме нет).
     const payDays = Array.isArray(inc.payDays) ? inc.payDays : [];
     if (payDays.length === 0) return;
     let cur = new Date(horizonBack);
@@ -7325,14 +7277,7 @@ async function parsePDF(buf, bank) {
 }
 
 // Специализированный парсер выписки Т-Банка (Тинькофф).
-// AUDIT [FIXED 2026-06-01] | Раньше парсер ждал ВСЮ операцию в одной строке и на реальной
-// «Справке о движении средств» (PDF) ломался: Т-Банк раскидывает дату/время по двум строкам,
-// описание переносит, а номер карты выносит отдельной строкой. Итог — описание обрезалось до
-// первой строки («Оплата в KROSHKI» вместо «KROSHKI PEKARNYA», пустое «Оплата в» вместо
-// «YANDEX*SCOOTERS»), а приклеенная без пробела карта (kinoflex…PERM7557) терялась. Теперь
-// операция собирается из ГЛАВНОЙ строки + всех строк-продолжений до следующей операции/служебной
-// строки. Проверено на реальной выписке: 48 операций, сумма сходится с контрольной (152 673.86).
-//
+// AUDIT [FIXED 2026-06-01] | Операция собирается из главной строки и строк-продолжений до следующей операции.
 // Раскладка одной операции в извлечённом тексте (после Y-группировки в parsePDF):
 //   ГЛАВНАЯ:   DD.MM.YYYY DD.MM.YYYY -сумма ₽ -сумма ₽ <начало описания> [карта]
 //   ВРЕМЯ:     HH:MM HH:MM <перенос описания>
@@ -8552,9 +8497,7 @@ function importData() {
         const parsed = JSON.parse(e.target.result);
         const loaded = parsed.state || parsed; // поддерживаем и прямой state, и обёртку {version, state}
         if (!loaded || typeof loaded !== 'object') throw new Error('Файл не похож на бэкап');
-        // AUDIT P0-10 [FIXED 2026-05-14] | (1) Жёсткая валидация структуры — отказ при битых типах,
-        // показывает список конкретных проблем. (2) Default state теперь содержит habits[] —
-        // если в бэкапе нет habits, они не пропадут после load() (миграция в load() их создаст).
+        // AUDIT P0-10 [FIXED 2026-05-14] | Валидация типов структуры, отказ со списком проблем.
         const expectedArrays = ['incomes', 'expenses', 'transactions', 'credits', 'goals', 'habits', 'balances'];
         const issues = [];
         expectedArrays.forEach(k => {
@@ -9764,9 +9707,7 @@ function renderBackupReminder() {
 // ===== INIT =====
 load();
 
-// AUDIT P0-9 [FIXED 2026-05-14] | storage-listener для двух открытых вкладок: если другая
-// вкладка обновила state в localStorage, предлагаем reload, чтобы не затереть её правки
-// последующим save() с устаревшим in-memory state. См. code-review.html#f-twotab.
+// AUDIT P0-9 [FIXED 2026-05-14] | Другая вкладка обновила state: предлагаем reload, чтобы не затереть её правки.
 window.addEventListener('storage', (e) => {
   if (e.key !== 'myfinance_v2' || e.newValue === e.oldValue) return;
   if (window.__STORAGE_PROMPT_SHOWN__) return;
