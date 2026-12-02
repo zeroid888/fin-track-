@@ -8512,10 +8512,12 @@ function renderAll() {
 // ===== EXPORT / IMPORT DATA (бэкап) =====
 function exportData() {
   try {
+    const nowIso = new Date().toISOString();
+    // В файл кладём уже новую дату, иначе после восстановления баннер покажет старый бэкап
     const payload = {
       version: 2,
-      exportedAt: new Date().toISOString(),
-      state: state
+      exportedAt: nowIso,
+      state: Object.assign({}, state, { lastExportAt: nowIso })
     };
     const json = JSON.stringify(payload, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
@@ -8528,7 +8530,7 @@ function exportData() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    state.lastExportAt = new Date().toISOString();
+    state.lastExportAt = nowIso;
     save();
     try { renderBackupReminder(); } catch (e) { console.error(e); }
     alert('Бэкап сохранён. Положи файл в надёжное место (iCloud, почта, облако).');
@@ -8576,7 +8578,7 @@ function importData() {
           goals: [], habits: [], balances: [], rates: { USD: 75, USDT: 75 }, lastImport: null, userRules: [], lastExportAt: null
         };
         load();
-        if (!state.lastExportAt && prevExportAt) { state.lastExportAt = prevExportAt; save(); }
+        if (prevExportAt && (!state.lastExportAt || new Date(prevExportAt) > new Date(state.lastExportAt))) { state.lastExportAt = prevExportAt; save(); }
         renderAll();
         alert(`Данные восстановлены! Доходов: ${state.incomes.length}, расходов: ${state.expenses.length}, транзакций: ${state.transactions.length}, балансов: ${state.balances.length}`);
         fileEl.value = '';
