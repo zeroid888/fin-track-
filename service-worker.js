@@ -1,9 +1,10 @@
 // service-worker.js — офлайн-кеш для «Мои финансы»
 // При обновлении index.html — поднять CACHE_VERSION, иначе пользователи будут видеть старую версию.
-const CACHE_VERSION = 'fintrack-v26';
+const CACHE_VERSION = 'fintrack-v27';
 const CORE_ASSETS = [
   './',
   './index.html',
+  './core.js',
   './manifest.json',
   './icon.svg',
 ];
@@ -48,6 +49,22 @@ self.addEventListener('fetch', (event) => {
         .catch(() =>
           caches.match(req).then((r) => r || caches.match('./index.html'))
         )
+    );
+    return;
+  }
+
+  // core.js — сначала сеть: версия должна совпадать со свежим index.html.
+  if (url.pathname.endsWith('/core.js')) {
+    event.respondWith(
+      fetch(req)
+        .then((resp) => {
+          if (resp.ok) {
+            const copy = resp.clone();
+            caches.open(CACHE_VERSION).then((c) => c.put(req, copy));
+          }
+          return resp;
+        })
+        .catch(() => caches.match(req))
     );
     return;
   }

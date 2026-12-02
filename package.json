@@ -4,7 +4,8 @@
   "private": true,
   "description": "Личный финансовый трекер (PWA + iOS через Capacitor)",
   "scripts": {
-    "build": "rm -rf dist && mkdir -p dist && cp index.html manifest.json service-worker.js icon.svg dist/",
+    "test": "node --test tests/",
+    "build": "rm -rf dist && mkdir -p dist && cp index.html core.js manifest.json service-worker.js icon.svg dist/",
     "ios:init": "npm install && npm run build && npx cap add ios && npx cap sync ios",
     "ios:sync": "npm run build && npx cap sync ios",
     "ios:open": "npm run build && npx cap sync ios && npx cap open ios"
