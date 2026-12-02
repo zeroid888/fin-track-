@@ -294,6 +294,7 @@ body {
 .big-num.green { color: var(--good); }
 .big-num.red { color: var(--accent2); }
 .big-num.blue { color: var(--accent3); }
+#yesterday-amount { color: var(--muted); }
 .num-label { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
 
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -1549,11 +1550,17 @@ button:focus, a:focus { outline: none; }
       <div style="background:var(--surface);border-radius:12px;padding:14px;border:1px solid var(--border)">
         <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Сегодня</div>
         <div class="big-num red" id="today-amount" style="font-size:24px">0 ₽</div>
+        <div id="today-plan-line" style="font-size:11px;color:var(--muted);margin-top:4px"></div>
+        <div id="today-plan-bar-wrap" style="height:5px;border-radius:999px;background:var(--surface3);margin-top:8px;overflow:hidden;display:none"><div id="today-plan-bar" style="height:100%;width:0;border-radius:999px"></div></div>
+        <div id="today-delta" style="font-size:11px;margin-top:6px"></div>
         <div id="today-count" style="font-size:11px;color:var(--muted);margin-top:4px">0 операций</div>
       </div>
       <div style="background:var(--surface);border-radius:12px;padding:14px;border:1px solid var(--border)">
         <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Вчера</div>
-        <div class="big-num" id="yesterday-amount" style="font-size:24px;color:#b0b8d0">0 ₽</div>
+        <div class="big-num" id="yesterday-amount" style="font-size:24px">0 ₽</div>
+        <div id="yesterday-plan-line" style="font-size:11px;color:var(--muted);margin-top:4px"></div>
+        <div id="yesterday-plan-bar-wrap" style="height:5px;border-radius:999px;background:var(--surface3);margin-top:8px;overflow:hidden;display:none"><div id="yesterday-plan-bar" style="height:100%;width:0;border-radius:999px"></div></div>
+        <div id="yesterday-delta" style="font-size:11px;margin-top:6px"></div>
         <div id="yesterday-count" style="font-size:11px;color:var(--muted);margin-top:4px">0 операций</div>
       </div>
     </div>
@@ -5673,6 +5680,74 @@ function ymdFromDaysAgo(n) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 
+// Окрашивает плитку дня (сегодня/вчера) относительно дневного плана: цвет суммы,
+// строка «из X плана», бар заполнения и дельта «меньше/больше плана».
+function paintPlanTile(prefix, sum, plan, hasPlan) {
+  const amtEl = document.getElementById(prefix + '-amount');
+  const lineEl = document.getElementById(prefix + '-plan-line');
+  const barWrap = document.getElementById(prefix + '-plan-bar-wrap');
+  const bar = document.getElementById(prefix + '-plan-bar');
+  const deltaEl = document.getElementById(prefix + '-delta');
+  if (!hasPlan) {
+    if (amtEl) amtEl.style.color = '';
+    if (lineEl) lineEl.textContent = '';
+    if (deltaEl) deltaEl.textContent = '';
+    if (barWrap) barWrap.style.display = 'none';
+    return;
+  }
+  const under = sum <= plan;
+  const diff = Math.abs(plan - sum);
+  const col = under ? 'var(--good)' : 'var(--accent2)';
+  if (amtEl) amtEl.style.color = col;
+  if (lineEl) lineEl.textContent = `из ${fmt(plan)} плана`;
+  if (barWrap && bar) {
+    barWrap.style.display = 'block';
+    bar.style.width = Math.min(100, (sum / plan) * 100) + '%';
+    bar.style.background = col;
+  }
+  if (deltaEl) {
+    if (sum === 0) { deltaEl.textContent = 'пока 0 потрачено'; deltaEl.style.color = 'var(--muted)'; }
+    else if (under) { deltaEl.textContent = `✓ на ${fmt(diff)} меньше плана`; deltaEl.style.color = 'var(--good)'; }
+    else { deltaEl.textContent = `⚠ на ${fmt(diff)} больше плана`; deltaEl.style.color = 'var(--accent2)'; }
+  }
+}
+
+// Бейдж-статус (цвет границы/текста) по трём состояниям.
+function setTrendBadge(badge, text, kind) {
+  const c = kind === 'good' ? 'var(--good)' : kind === 'over' ? 'var(--accent2)' : 'var(--muted)';
+  badge.textContent = text;
+  badge.style.color = c;
+  badge.style.borderColor = kind === 'muted' ? 'var(--border)' : c;
+}
+
+// Подпись под плитками: ведёт план (уложился / перебор), сравнение с вчера — вторично.
+function buildTodayHint(todaySum, ySum, plan, hasPlan) {
+  if (!hasPlan) {
+    if (todaySum === 0 && ySum === 0) return 'Добавь траты за сегодня и вчера — здесь покажу, тратишь ли ты больше обычного.';
+    if (ySum === 0) return `Сегодня ${fmt(todaySum)}. Вчера транзакций не было — не с чем сравнить.`;
+    const d = todaySum - ySum;
+    if (d > 0) return `📈 Сегодня на <strong>${fmt(d)}</strong> больше, чем вчера.`;
+    if (d < 0) return `📉 Сегодня на <strong>${fmt(Math.abs(d))}</strong> меньше, чем вчера — отлично.`;
+    return 'Сегодня и вчера — одинаково.';
+  }
+  const left = plan - todaySum;
+  let s;
+  if (todaySum === 0) {
+    s = `Дневной план — <strong>${fmt(plan)}</strong>. Сегодня пока 0 потрачено.`;
+  } else if (left >= 0) {
+    s = `✓ Уложился в дневной план: потратил <strong>${fmt(todaySum)}</strong> из ${fmt(plan)}, осталось ${fmt(left)}.`;
+  } else {
+    s = `⚠ Перебор плана на <strong>${fmt(-left)}</strong>: потратил ${fmt(todaySum)} при плане ${fmt(plan)}.`;
+  }
+  if (ySum > 0) {
+    const dy = todaySum - ySum;
+    if (dy > 0) s += ` Это на ${fmt(dy)} больше вчерашнего.`;
+    else if (dy < 0) s += ` И на ${fmt(-dy)} меньше вчерашнего.`;
+    else s += ` Ровно как вчера.`;
+  }
+  return s;
+}
+
 function renderTodayCompare() {
   const todayStr = todayIso();
   const yStr = ymdFromDaysAgo(1);
@@ -5682,6 +5757,10 @@ function renderTodayCompare() {
   const yTx = state.transactions.filter(t => t.date === yStr && isDailySpend(t));
   const todaySum = todayTx.reduce((s, t) => s + t.amount, 0);
   const ySum = yTx.reduce((s, t) => s + t.amount, 0);
+  // Стабильная норма из блока дисциплины, а не адаптивный breakEvenDaily: тот уменьшается от сегодняшних
+  // же трат и для вчера был бы чужим числом. Так «под планом» совпадает с подсчётом стрика.
+  const plan = getDisciplineSnapshot().dailyAllowance;
+  const hasPlan = plan > 0;
 
   const now = new Date();
   const dateLine = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -5695,44 +5774,35 @@ function renderTodayCompare() {
   const badge = document.getElementById('today-trend-badge');
   const hint = document.getElementById('today-compare-hint');
 
+  const opWord = n => `${n} ${n === 1 ? 'операция' : n >= 2 && n <= 4 ? 'операции' : 'операций'}`;
   if (amtEl) amtEl.textContent = fmt(todaySum);
-  if (cntEl) cntEl.textContent = `${todayTx.length} ${todayTx.length === 1 ? 'операция' : todayTx.length >= 2 && todayTx.length <= 4 ? 'операции' : 'операций'}`;
+  if (cntEl) cntEl.textContent = opWord(todayTx.length);
   if (yAmtEl) yAmtEl.textContent = fmt(ySum);
-  if (yCntEl) yCntEl.textContent = `${yTx.length} ${yTx.length === 1 ? 'операция' : yTx.length >= 2 && yTx.length <= 4 ? 'операции' : 'операций'}`;
+  if (yCntEl) yCntEl.textContent = opWord(yTx.length);
+
+  // Плановая подсветка обоих дней относительно одной опорной линии.
+  paintPlanTile('today', todaySum, plan, hasPlan);
+  paintPlanTile('yesterday', ySum, plan, hasPlan);
 
   if (!badge || !hint) return;
-  if (todaySum === 0 && ySum === 0) {
-    badge.textContent = '—';
-    badge.style.color = 'var(--muted)';
-    badge.style.borderColor = 'var(--border)';
-    hint.textContent = 'Добавь траты за сегодня и вчера — здесь покажу, тратишь ли ты больше обычного.';
-    return;
-  }
-  if (ySum === 0) {
-    badge.textContent = 'Нет данных за вчера';
-    badge.style.color = 'var(--muted)';
-    badge.style.borderColor = 'var(--border)';
-    hint.textContent = `Сегодня ${fmt(todaySum)}. Вчера транзакций не было — не с чем сравнить.`;
-    return;
-  }
-  const diff = todaySum - ySum;
-  const pct = Math.round((diff / ySum) * 100);
-  if (diff > 0) {
-    badge.textContent = `+${pct}% к вчера`;
-    badge.style.color = 'var(--accent2)';
-    badge.style.borderColor = 'var(--accent2)';
-    hint.innerHTML = `📈 Сегодня ты потратил на <strong>${fmt(diff)}</strong> больше, чем вчера. ${pct > 50 ? 'Это заметно больше обычного — посмотри, не было ли крупной разовой покупки.' : 'Небольшое превышение — в пределах нормы.'}`;
-  } else if (diff < 0) {
-    badge.textContent = `${pct}% к вчера`;
-    badge.style.color = 'var(--accent)';
-    badge.style.borderColor = 'var(--accent)';
-    hint.innerHTML = `📉 Сегодня ты потратил на <strong>${fmt(Math.abs(diff))}</strong> меньше, чем вчера — отлично.`;
+
+  if (hasPlan) {
+    if (todaySum === 0) setTrendBadge(badge, `план дня ${fmt(plan)}`, 'muted');
+    else if (todaySum <= plan) setTrendBadge(badge, '✓ под планом', 'good');
+    else setTrendBadge(badge, '⚠ сверх плана', 'over');
+  } else if (todaySum === 0 && ySum === 0) {
+    setTrendBadge(badge, '—', 'muted');
+  } else if (ySum === 0) {
+    setTrendBadge(badge, 'нет данных за вчера', 'muted');
   } else {
-    badge.textContent = '= вчера';
-    badge.style.color = 'var(--muted)';
-    badge.style.borderColor = 'var(--border)';
-    hint.textContent = 'Сегодня и вчера — одинаково.';
+    const diff = todaySum - ySum;
+    const pct = Math.round((diff / ySum) * 100);
+    if (diff > 0) setTrendBadge(badge, `+${pct}% к вчера`, 'over');
+    else if (diff < 0) setTrendBadge(badge, `${pct}% к вчера`, 'good');
+    else setTrendBadge(badge, '= вчера', 'muted');
   }
+
+  hint.innerHTML = buildTodayHint(todaySum, ySum, plan, hasPlan);
 }
 
 function renderRecentTransactions() {
