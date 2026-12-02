@@ -1568,7 +1568,7 @@ button:focus, a:focus { outline: none; }
   </div>
 
   <div class="daily-card">
-    <div class="daily-label" id="dash-daily-header">Дневной бюджет до следующей выплаты</div>
+    <div class="daily-label" id="dash-daily-header">Остаток на день</div>
     <div class="daily-amount" id="dash-daily">—</div>
     <div class="daily-label" id="dash-daily-sub">Добавь доходы и расходы для расчёта</div>
     <div class="daily-bar-wrap" style="margin-top:16px">
@@ -1579,7 +1579,7 @@ button:focus, a:focus { outline: none; }
       <span id="dash-daily-max" style="font-size:11px;color:var(--muted)"></span>
     </div>
 
-    <!-- Формула расчёта дневного бюджета — простая разбивка, чтобы цифра не выглядела магической -->
+    <!-- Формула «Остатка на день» — разбивка, чтобы цифра не выглядела магической -->
     <div class="daily-formula" id="dash-daily-formula"></div>
 
     <!-- V2: pacing -->
@@ -1647,12 +1647,12 @@ button:focus, a:focus { outline: none; }
     <div class="spark-labels" id="dash-spark-labels"></div>
     <div class="spark-day-panel hidden" id="dash-spark-day"></div>
     <div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5">
-      Тапни на любой день, чтобы увидеть, что в нём списалось. Зелёная пунктирная линия — твой устойчивый дневной бюджет (то, сколько можно тратить, чтобы влезть в месяц).
+      Тапни на любой день, чтобы увидеть, что в нём списалось. Пунктирная линия — норма дня (свободно на жизнь за месяц ÷ дней в месяце).
     </div>
     <div class="streak-row">
       <div class="streak-chip">
         <div class="streak-val" id="streak-under" style="color:var(--accent)">0</div>
-        <div class="streak-lab">дней подряд в бюджете</div>
+        <div class="streak-lab">дней подряд в норме</div>
       </div>
       <div class="streak-chip">
         <div class="streak-val" id="streak-best">0</div>
@@ -1895,7 +1895,7 @@ button:focus, a:focus { outline: none; }
         <option value="">— этот доход распределяется свободно —</option>
       </select>
       <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5">
-        💡 Если выбрать расход (например <strong>Квартира</strong>), этот доход больше <strong>не будет распыляться</strong> на цели, привычки и дневной бюджет. Он копится на выбранный расход. Излишек остаётся «в запасе» на тот же расход.
+        💡 Если выбрать расход (например <strong>Квартира</strong>), этот доход больше <strong>не будет распыляться</strong> на цели, привычки и норму дня. Он копится на выбранный расход. Излишек остаётся «в запасе» на тот же расход.
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -3526,31 +3526,8 @@ function getCashflowSnapshot() {
     leftBeforeNext = free() - actualDailyNet - scheduledDebits;
   }
 
-  // "Сырой" дневной на основе остатка до следующей ЗП (может прыгать, когда ЗП близко)
-  const rawDaily = leftBeforeNext > 0 ? leftBeforeNext / budgetDays : 0;
-  // Устойчивый дневной бюджет — от месячного свободного остатка (доход - обязательные - кредиты - привычки - накопления на цели)
+  // Дневные числа здесь не считаются: единый источник — dailyNorm() / dailyRemaining() (getSpendingPicture).
   const habitsMonthly = totalHabitsMonthly();
-  const monthlyFree = freeIncome() - uncoveredExpensesTotal() - totalCredits() - totalGoalsMonthly() - habitsMonthly;
-  // AUDIT P0-18 | / 30 hardcoded рядом с честным daysLeftInMonth() ниже. В последний день месяца
-  // с monthlyFree 120k показывает ~4k, хотя реально можно потратить весь остаток (через 5 дней ЗП).
-  // Фикс: monthlyFree / daysLeftInMonth(). См. code-review.html#f-sustain-30 + P1-1 для habits.
-  // AUDIT P0-18 [FIXED 2026-05-14] | Делим на остаток дней, не на жёсткие 30 — в последний день
-  // месяца теперь корректно показывает реальный доступный остаток на день.
-  const sustainableDaily = monthlyFree > 0 ? monthlyFree / Math.max(1, daysLeftInMonth()) : 0;
-
-  // AUDIT P1-2 | Магические "3" и "2" — эвристика без явного обоснования.
-  // 3 дня: близко к выплате, остаток делится на мало дней и rawDaily пляшет (например 15000₽ / 2 дня = 7500/день).
-  // 2x: sanity-cap — если rawDaily в 2+ раза больше устойчивого дневного, доверяем устойчивому.
-  // Эти числа стоит вынести в именованные константы (CYCLE_END_SWITCH_DAYS, RAW_DAILY_SANITY_FACTOR) для ясности.
-  // Умный выбор: если выплата близко (меньше 3 дней) — НЕ используем rawDaily, чтобы он не давал абсурдные значения
-  let smartDaily;
-  if (budgetDays < 3 || rawDaily > sustainableDaily * 2) {
-    smartDaily = sustainableDaily;
-  } else {
-    // Берём меньшее из двух — чтобы и по кассе до выплаты не перерасходоваться,
-    // и в среднем на месяц не уйти в минус по общей картинке
-    smartDaily = Math.min(rawDaily, sustainableDaily);
-  }
 
   const monthBaseForShare = nextEvent && nextEvent.dateObj.getMonth() !== today.getMonth()
     ? scheduledIncomeForMonth(nextEvent.dateObj)
@@ -3563,10 +3540,6 @@ function getCashflowSnapshot() {
   const reserveTotal = reserveExpenses + reserveCredits + reserveGoals + reserveHabits;
 
   return {
-    smartDaily,
-    rawDaily,
-    sustainableDaily,
-    monthlyFree,
     habitsMonthly,
     goalsMonthlyContrib: totalGoalsMonthly(),
     leftBeforeNext,
@@ -3586,12 +3559,11 @@ function getCashflowSnapshot() {
     reserveTotal
   };
 }
-// Картина «сколько можно тратить в день» — ПО ДОХОДУ, адаптивно (выбор Daniel 2026-06-01).
-// Живём на то, что зарабатываем; накопления НЕ считаются тратибельными (раньше «по счетам»
-// давало 23к/день, считая сбережения проедаемыми — это и было неверно).
+// Картина дневных денег — ПО ДОХОДУ (выбор Daniel 2026-06-01): накопления НЕ считаются тратибельными.
+// Ровно два дневных числа, одни имена во всём UI:
 //   Свободно на жизнь / мес = доход − обязательные − кредиты − цели − привычки   (= free())
-//   Осталось = Свободно/мес − уже потрачено в этом месяце (разовые траты)
-//   Можно в день = max(0, Осталось) ÷ дней до конца месяца   (адаптивно: перетратил → ужалось)
+//   «Норма дня»        dailyNorm      = max(0, Свободно/мес) ÷ дней в месяце   (стабильная, от неё все вердикты «в норме / сверх нормы»)
+//   «Остаток на день»  dailyRemaining = max(0, Свободно/мес − потрачено в мес) ÷ дней до конца месяца   (адаптивная)
 function getSpendingPicture() {
   const daysLeft = Math.max(1, daysLeftInMonth());
   const dim = Math.max(1, daysInMonth());
@@ -3601,8 +3573,8 @@ function getSpendingPicture() {
   // Фактические разовые траты за этот месяц (без переводов между своими)
   const spentThisMonth = totalTransactionExpenses();
   const remainingFree = monthlyFree - spentThisMonth;
-  // Адаптивно: остаток месячного бюджета на жизнь делим на оставшиеся дни
-  const breakEvenDaily = Math.max(0, remainingFree) / daysLeft;
+  const dailyNorm = Math.max(0, monthlyFree) / dim;
+  const dailyRemaining = Math.max(0, remainingFree) / daysLeft;
 
   // Два РАЗНЫХ средних чека: «факт» — что реально тратится (из истории транзакций);
   // «цель» — к чему стремится (ручное avgCheckTarget, может быть null).
@@ -3610,35 +3582,31 @@ function getSpendingPicture() {
   const avgTarget = (typeof state.avgCheckTarget === 'number' && state.avgCheckTarget > 0) ? state.avgCheckTarget : null;
 
   // Прогноз от ФАКТА: уложишься в месячный бюджет на жизнь (+) или переберёшь его (−).
-  // targetDelta — то же для цели (влезает ли цель в дневной бюджет).
-  const projDeltaFact = avgFact > 0 ? (breakEvenDaily - avgFact) * daysLeft : null;
-  const targetDelta = avgTarget != null ? (breakEvenDaily - avgTarget) * daysLeft : null;
+  // targetDelta — то же для цели (влезает ли цель в остаток на день).
+  const projDeltaFact = avgFact > 0 ? (dailyRemaining - avgFact) * daysLeft : null;
+  const targetDelta = avgTarget != null ? (dailyRemaining - avgTarget) * daysLeft : null;
 
   return {
-    monthlyFree, spentThisMonth, remainingFree, breakEvenDaily,
+    monthlyFree, spentThisMonth, remainingFree, dailyNorm, dailyRemaining,
     avgFact, avgTarget, projDeltaFact, targetDelta,
     daysLeft, dim
   };
 }
-function dailyBudget() {
-  // Одно число везде (дашборд, спарклайн, пейсинг): дневной бюджет «по счетам, бережём накопления».
-  return getSpendingPicture().breakEvenDaily;
-}
+function dailyNorm() { return getSpendingPicture().dailyNorm; }
+function dailyRemaining() { return getSpendingPicture().dailyRemaining; }
 
-// Накопительный эффект дисциплины: стрик дней ниже нормы + сколько отложено сверх + прогноз к концу месяца.
-// Стабильная норма = свободный доход за месяц / дней в месяце (НЕ адаптивный breakEvenDaily — он скачет).
+// Накопительный эффект дисциплины: стрик дней в норме + сколько отложено сверх нормы + прогноз к концу месяца.
 function getDisciplineSnapshot() {
   const pic = getSpendingPicture();
-  const dim = Math.max(1, daysInMonth());
   const daysPassed = Math.max(1, daysPassedInMonth());
-  const dailyAllowance = pic.monthlyFree > 0 ? pic.monthlyFree / dim : 0;
+  const dailyNorm = pic.dailyNorm;
   // Сверх плана к текущему дню: норма × прошедшие дни − фактически потрачено (импульс). Минус = перебор.
-  const surplusToDate = dailyAllowance * daysPassed - pic.spentThisMonth;
+  const surplusToDate = dailyNorm * daysPassed - pic.spentThisMonth;
   // Прогноз к концу месяца от текущего темпа (avgFact). Минус = переберёшь свободный бюджет.
   const projEndSurplus = pic.remainingFree - pic.avgFact * pic.daysLeft;
   // Стрик завершённых дней (со вчера назад, в пределах текущего месяца), где импульсные траты дня ≤ нормы.
   let streak = 0;
-  if (dailyAllowance > 0) {
+  if (dailyNorm > 0) {
     // Не накручиваем стрик пустыми днями ДО первой записи учёта (иначе «начал вести 10-го» → ложные 9 дней).
     const txDates = (state.transactions || []).map(t => t.date).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d || ''));
     const firstTx = txDates.length ? txDates.reduce((a, b) => (a < b ? a : b)) : null;
@@ -3649,14 +3617,14 @@ function getDisciplineSnapshot() {
       const daySpend = (state.transactions || [])
         .filter(t => t.date === d && isDailySpendTx(t))
         .reduce((s, t) => s + (t.amount || 0), 0);
-      if (daySpend <= dailyAllowance) streak++; else break;
+      if (daySpend <= dailyNorm) streak++; else break;
     }
   }
-  return { hasFree: pic.monthlyFree > 0, dailyAllowance, surplusToDate, projEndSurplus, streak };
+  return { hasFree: pic.monthlyFree > 0, dailyNorm, surplusToDate, projEndSurplus, streak };
 }
 
 // Симулятор «дотяну ли на покупку»: чистая функция. driver — какой ползунок ведущий ('spend' | 'days').
-// B — свободно/день, P — цена, S — трачу/день, N — дней. Излишек/день = B−S, N = ⌈P/(B−S)⌉.
+// B — остаток на день, P — цена, S — трачу/день, N — дней. Излишек/день = B−S, N = ⌈P/(B−S)⌉.
 function simAfford(o) {
   const B = o.B, P = o.P, daysLeft = Math.max(1, o.daysLeft || 1), remainingFree = o.remainingFree || 0;
   if (!(B > 0) || !(P > 0)) return { ok: false };
@@ -5201,7 +5169,7 @@ function renderBalances() {
   if (avgEl && document.activeElement !== avgEl) avgEl.value = (typeof state.avgCheckTarget === 'number' && state.avgCheckTarget > 0) ? state.avgCheckTarget : '';
   const bHint = document.getElementById('budget-settings-hint');
   if (bHint) {
-    bHint.innerHTML = `Целевой средний чек — к чему стремишься (₽/день). Факт (сколько реально тратишь, сейчас ${fmt(averageDailyLifeSpend())}/день) считается из истории трат сам и показывается на дашборде отдельно. Дневной бюджет считается по доходу (доход − обязательные − кредиты − цели − привычки), накопления не трогаются.`;
+    bHint.innerHTML = `Целевой средний чек — к чему стремишься (₽/день). Факт (сколько реально тратишь, сейчас ${fmt(averageDailyLifeSpend())}/день) считается из истории трат сам и показывается на дашборде отдельно. Норма дня и остаток на день считаются по доходу (доход − обязательные − кредиты − цели − привычки), накопления не трогаются.`;
   }
 
   if (!state.balances || state.balances.length === 0) {
@@ -5572,16 +5540,16 @@ function renderHabits() {
   const habitsMonthly = totalHabitsMonthly();
   const habitsDaily = totalHabitsDaily();
   const leftover = monthlyFreeBeforeHabits - habitsMonthly;
-  const leftoverDaily = leftover / 30;
+  const leftoverDaily = leftover / Math.max(1, daysInMonth()); // = норма дня (без отсечки в 0, чтобы показать дефицит)
 
   if (totalIncome() === 0) {
     cardEl.innerHTML = '<div class="card"><div class="alert">Сначала добавь доходы и обязательные расходы — тогда смогу посчитать, тянешь ли ты эти привычки.</div></div>';
   } else if ((state.habits || []).length === 0) {
     cardEl.innerHTML = `<div class="card">
-      <div class="card-title">Твой дневной лимит на привычки</div>
+      <div class="card-title">Норма дня до привычек</div>
       <div style="font-size:13px;color:#b0b8d0;line-height:1.6">
         После обязательных расходов, кредитов и целей у тебя остаётся около
-        <strong style="color:var(--accent)">${fmt(leftoverDaily)}</strong> в день на <em>всё остальное</em> — жизнь + привычки.
+        <strong style="color:var(--accent)">${fmt(leftoverDaily)}</strong> в день (норма дня) на <em>всё остальное</em> — жизнь + привычки.
         Добавь привычки ниже, чтобы понять, какая часть этой суммы уйдёт на спортзал/обеды/такси.
       </div>
     </div>`;
@@ -5605,7 +5573,7 @@ function renderHabits() {
         </div>
       </div>
       <div style="font-size:12px;color:#b0b8d0;line-height:1.5">
-        Это <strong style="color:${warnColor}">${fmt(afterLife)}/день</strong> на всё остальное (продукты, встречи, мелочи).
+        Норма дня — <strong style="color:${warnColor}">${fmt(afterLife)}</strong> на всё остальное (продукты, встречи, мелочи).
         ${afterLife < 0 ? '⚠️ Привычки пока не по карману — сократи или подними доход.' : (afterLife < 300 ? '⚠️ Впритык — продукты и случайные траты могут не влезть.' : 'Норм — запас на разовые траты есть.')}
       </div>
     </div>`;
@@ -5699,7 +5667,7 @@ function paintPlanTile(prefix, sum, plan, hasPlan) {
   const diff = Math.abs(plan - sum);
   const col = under ? 'var(--good)' : 'var(--accent2)';
   if (amtEl) amtEl.style.color = col;
-  if (lineEl) lineEl.textContent = `из ${fmt(plan)} плана`;
+  if (lineEl) lineEl.textContent = `из ${fmt(plan)} нормы дня`;
   if (barWrap && bar) {
     barWrap.style.display = 'block';
     bar.style.width = Math.min(100, (sum / plan) * 100) + '%';
@@ -5707,8 +5675,8 @@ function paintPlanTile(prefix, sum, plan, hasPlan) {
   }
   if (deltaEl) {
     if (sum === 0) { deltaEl.textContent = 'пока 0 потрачено'; deltaEl.style.color = 'var(--muted)'; }
-    else if (under) { deltaEl.textContent = `✓ на ${fmt(diff)} меньше плана`; deltaEl.style.color = 'var(--good)'; }
-    else { deltaEl.textContent = `⚠ на ${fmt(diff)} больше плана`; deltaEl.style.color = 'var(--accent2)'; }
+    else if (under) { deltaEl.textContent = `✓ на ${fmt(diff)} меньше нормы`; deltaEl.style.color = 'var(--good)'; }
+    else { deltaEl.textContent = `⚠ на ${fmt(diff)} больше нормы`; deltaEl.style.color = 'var(--accent2)'; }
   }
 }
 
@@ -5733,11 +5701,11 @@ function buildTodayHint(todaySum, ySum, plan, hasPlan) {
   const left = plan - todaySum;
   let s;
   if (todaySum === 0) {
-    s = `Дневной план — <strong>${fmt(plan)}</strong>. Сегодня пока 0 потрачено.`;
+    s = `Норма дня — <strong>${fmt(plan)}</strong>. Сегодня пока 0 потрачено.`;
   } else if (left >= 0) {
-    s = `✓ Уложился в дневной план: потратил <strong>${fmt(todaySum)}</strong> из ${fmt(plan)}, осталось ${fmt(left)}.`;
+    s = `✓ В норме: потратил <strong>${fmt(todaySum)}</strong> из ${fmt(plan)}, до нормы ещё ${fmt(left)}.`;
   } else {
-    s = `⚠ Перебор плана на <strong>${fmt(-left)}</strong>: потратил ${fmt(todaySum)} при плане ${fmt(plan)}.`;
+    s = `⚠ Сверх нормы на <strong>${fmt(-left)}</strong>: потратил ${fmt(todaySum)} при норме ${fmt(plan)}.`;
   }
   if (ySum > 0) {
     const dy = todaySum - ySum;
@@ -5757,9 +5725,8 @@ function renderTodayCompare() {
   const yTx = state.transactions.filter(t => t.date === yStr && isDailySpend(t));
   const todaySum = todayTx.reduce((s, t) => s + t.amount, 0);
   const ySum = yTx.reduce((s, t) => s + t.amount, 0);
-  // Стабильная норма из блока дисциплины, а не адаптивный breakEvenDaily: тот уменьшается от сегодняшних
-  // же трат и для вчера был бы чужим числом. Так «под планом» совпадает с подсчётом стрика.
-  const plan = getDisciplineSnapshot().dailyAllowance;
+  // Норма дня, а не «остаток на день»: тот ужимается от сегодняшних же трат и для вчера был бы чужим числом.
+  const plan = dailyNorm();
   const hasPlan = plan > 0;
 
   const now = new Date();
@@ -5787,9 +5754,9 @@ function renderTodayCompare() {
   if (!badge || !hint) return;
 
   if (hasPlan) {
-    if (todaySum === 0) setTrendBadge(badge, `план дня ${fmt(plan)}`, 'muted');
-    else if (todaySum <= plan) setTrendBadge(badge, '✓ под планом', 'good');
-    else setTrendBadge(badge, '⚠ сверх плана', 'over');
+    if (todaySum === 0) setTrendBadge(badge, `норма дня ${fmt(plan)}`, 'muted');
+    else if (todaySum <= plan) setTrendBadge(badge, '✓ в норме', 'good');
+    else setTrendBadge(badge, '⚠ сверх нормы', 'over');
   } else if (todaySum === 0 && ySum === 0) {
     setTrendBadge(badge, '—', 'muted');
   } else if (ySum === 0) {
@@ -5896,7 +5863,7 @@ function renderLastEntryHint() {
   el.style.display = 'block';
 }
 
-// Мини-формула под дневным бюджетом: из чего собрался дневной бюджет на жизнь (по доходу).
+// Мини-формула под «Остатком на день»: из чего он собрался (по доходу) + норма дня для сравнения.
 function fillSpendingFormula(pic, formula) {
   if (!formula) return;
   const inc = totalIncome();
@@ -5911,10 +5878,13 @@ function fillSpendingFormula(pic, formula) {
     `<div class="df-row total"><span>${pic.monthlyFree < 0 ? 'Дефицит' : 'Свободно на жизнь / мес'}</span><strong style="color:${pic.monthlyFree < 0 ? 'var(--accent2)' : 'var(--good)'}">${pic.monthlyFree < 0 ? '−' + fmt(-pic.monthlyFree) : fmt(pic.monthlyFree)}</strong></div>`,
     pic.spentThisMonth > 0 ? `<div class="df-row"><span>− Уже потрачено в этом мес</span><span>${fmt(pic.spentThisMonth)}</span></div>` : '',
   ].filter(Boolean).join('');
-  const dailyLine = pic.breakEvenDaily > 0
-    ? `<div class="df-row total"><span>÷ ${pic.daysLeft} дн. до конца месяца</span><strong>≈ ${fmt(pic.breakEvenDaily)}/день</strong></div>`
-    : `<div class="df-row total"><span>На жизнь осталось</span><strong style="color:var(--accent2)">0 ₽/день</strong></div>`;
-  formula.innerHTML = `<span class="df-title">Откуда дневной бюджет</span>${rows}${dailyLine}`;
+  const remainingLine = pic.dailyRemaining > 0
+    ? `<div class="df-row total"><span>Остаток на день (÷ ${pic.daysLeft} дн. до конца мес)</span><strong>≈ ${fmt(pic.dailyRemaining)}</strong></div>`
+    : `<div class="df-row total"><span>Остаток на день</span><strong style="color:var(--accent2)">0 ₽</strong></div>`;
+  const normLine = pic.dailyNorm > 0
+    ? `<div class="df-row"><span>Норма дня (свободно/мес ÷ ${pic.dim} дн.)</span><span>${fmt(pic.dailyNorm)}</span></div>`
+    : '';
+  formula.innerHTML = `<span class="df-title">Откуда остаток на день</span>${rows}${remainingLine}${normLine}`;
   formula.classList.toggle('danger', pic.remainingFree < 0);
 }
 function renderDashboard() {
@@ -6000,14 +5970,14 @@ function renderDashboard() {
     }
   } catch (e) { /* ignore */ }
 
-  // ── Карточка «Сколько можно тратить» — по доходу, адаптивно (выбор Daniel 2026-06-01) ──
+  // ── Карточка «Остаток на день» (адаптивная) — по доходу (выбор Daniel 2026-06-01) ──
   const pic = getSpendingPicture();
   const todayKey = todayIso();
   const spentToday = state.transactions
     .filter(t => t.date === todayKey && isDailySpendTx(t))
     .reduce((s, t) => s + t.amount, 0);
-  const breakEven = pic.breakEvenDaily;
-  const remainingToday = Math.max(0, breakEven - spentToday);
+  const remainingDaily = pic.dailyRemaining;
+  const norm = pic.dailyNorm;
 
   const dailyEl = document.getElementById('dash-daily');
   const sub = document.getElementById('dash-daily-sub');
@@ -6021,16 +5991,18 @@ function renderDashboard() {
 
   if (inc === 0) {
     dailyEl.textContent = '—';
-    dailyHeader.textContent = 'дневной бюджет';
+    dailyHeader.textContent = 'остаток на день';
     sub.textContent = 'Добавь доходы и расходы для расчёта';
     barEl.style.width = '0%';
-  } else if (breakEven > 0) {
-    // Прогресс-бар = сколько от дневного уже потрачено сегодня
-    barEl.style.width = Math.min(100, (spentToday / breakEven) * 100) + '%';
-    dailyEl.textContent = spentToday > 0 ? fmt(remainingToday) : fmt(breakEven);
-    dailyHeader.textContent = spentToday > 0 ? `осталось сегодня из ${fmt(breakEven)}` : 'можно тратить в день';
+  } else if (remainingDaily > 0) {
+    // Бар = сегодняшние траты к норме дня (вердикты считаются от нормы, не от остатка).
+    barEl.style.width = (norm > 0 ? Math.min(100, (spentToday / norm) * 100) : 100) + '%';
+    dailyEl.textContent = fmt(remainingDaily);
+    dailyHeader.textContent = 'остаток на день до конца месяца';
     const parts = [];
-    if (spentToday > 0) parts.push(`Сегодня уже потрачено ${fmt(spentToday)}.`);
+    // Без вердикта «остаток vs норма»: daysLeft включает сегодня, а сегодняшние траты уже вычтены — сравнение смещено.
+    if (norm > 0) parts.push(`Норма дня — ${fmt(norm)}.`);
+    if (spentToday > 0) parts.push(`Сегодня потрачено ${fmt(spentToday)}${norm > 0 ? (spentToday <= norm ? ' — в норме' : ' — сверх нормы') : ''}.`);
     // ФАКТ — при нынешнем темпе (реалистичный прогноз относительно месячного бюджета на жизнь)
     if (pic.avgFact > 0) {
       if (pic.projDeltaFact >= 0) {
@@ -6039,13 +6011,13 @@ function renderDashboard() {
         parts.push(`Сейчас тратишь ~${fmt(pic.avgFact)}/день (по факту) — при таком темпе переберёшь месячный бюджет на жизнь на <strong style="color:var(--accent2)">${fmt(-pic.projDeltaFact)}</strong> (полезешь в накопления).`);
       }
     }
-    // ЦЕЛЬ — к чему стремишься (влезает ли в дневной бюджет)
+    // ЦЕЛЬ — к чему стремишься (влезает ли в остаток на день)
     if (pic.avgTarget != null) {
       if (pic.targetDelta >= 0) {
         const factVsTarget = pic.avgFact > pic.avgTarget ? ` Пока по факту больше цели на ${fmt(pic.avgFact - pic.avgTarget)}/день.` : '';
-        parts.push(`Цель ${fmt(pic.avgTarget)}/день — в рамках бюджета.${factVsTarget}`);
+        parts.push(`Цель ${fmt(pic.avgTarget)}/день — влезает в остаток на день.${factVsTarget}`);
       } else {
-        parts.push(`Цель ${fmt(pic.avgTarget)}/день — выше бюджета на ${fmt(-pic.targetDelta / pic.daysLeft)}/день: нужен доход больше или цель ниже.`);
+        parts.push(`Цель ${fmt(pic.avgTarget)}/день — выше остатка на день на ${fmt(-pic.targetDelta / pic.daysLeft)}: нужен доход больше или цель ниже.`);
       }
     } else if (pic.avgFact <= 0) {
       parts.push('Добавь траты или задай целевой средний чек в «Балансах».');
@@ -6054,7 +6026,7 @@ function renderDashboard() {
   } else {
     // Честный 0 (по доходу): либо обязательства съели весь доход, либо месячный бюджет на жизнь уже выбран.
     dailyEl.textContent = '0 ₽';
-    dailyHeader.textContent = 'дневной бюджет';
+    dailyHeader.textContent = 'остаток на день';
     barEl.style.width = '100%';
     if (pic.monthlyFree <= 0) {
       sub.innerHTML = 'Обязательные + цели + привычки ≥ дохода — на жизнь не остаётся. Сократи цели/привычки (вкладки «Цели» и «Привычки») или подними доход.';
@@ -6414,7 +6386,7 @@ function renderPaycheckSplit() {
 
     let outflowsHtml = '';
     if (a.outflows.length === 0) {
-      outflowsHtml = '<div style="font-size:12px;color:var(--muted);padding:8px 0">В это окно ничего не списывается — все можно пустить на цели / дневной бюджет.</div>';
+      outflowsHtml = '<div style="font-size:12px;color:var(--muted);padding:8px 0">В это окно ничего не списывается — все можно пустить на цели / жизнь.</div>';
     } else {
       outflowsHtml = a.outflows.map(o => {
         const dLabel = o.date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
@@ -9288,7 +9260,7 @@ function renderSparkAndStreaks() {
   const totalEl = document.getElementById('dash-spark-total');
   if (!sparkEl) return;
 
-  const budget = dailyBudget();
+  const budget = dailyNorm();
   const max = Math.max(...daily.map(d => d.sum), budget || 1, 1);
   const todayIsoStr = todayIso();
 
@@ -9309,7 +9281,7 @@ function renderSparkAndStreaks() {
     </div>`;
   }).join('') + (budget > 0 ? `
     <div class="spark-budget-line" style="bottom:${Math.min(98, (budget / max) * 100)}%"></div>
-    <div class="spark-budget-label" style="bottom:${Math.min(98, (budget / max) * 100)}%">бюджет ${fmt(budget)}/день</div>` : '');
+    <div class="spark-budget-label" style="bottom:${Math.min(98, (budget / max) * 100)}%">норма дня ${fmt(budget)}</div>` : '');
 
   // Даты под каждым столбиком: показываем каждый, но мелко
   labEl.innerHTML = daily.map((d, i) => {
@@ -9326,14 +9298,15 @@ function renderSparkAndStreaks() {
   // Рендерим панель выбранного дня, если выбран
   renderSparkDayPanel();
 
-  // Current streak of days UNDER budget (look back, skip today if 0 txns)
-  let cur = 0, best = 0, run = 0;
+  // Текущая серия — та же, что в блоке дисциплины, чтобы на экране не было двух разных «дней в норме».
+  let best = 0, run = 0;
   const daily60 = dailyExpenseTotals(60);
   daily60.forEach(d => {
     if (budget > 0 && d.sum <= budget && d.sum >= 0) { run++; best = Math.max(best, run); }
     else run = 0;
   });
-  cur = run;
+  const cur = getDisciplineSnapshot().streak;
+  best = Math.max(best, cur);
   document.getElementById('streak-under').textContent = cur;
   document.getElementById('streak-best').textContent = best;
   document.getElementById('streak-avg').textContent = fmt(avg14);
@@ -9356,7 +9329,7 @@ function renderSparkDayPanel() {
   const totalIn = dayInc.reduce((s, t) => s + (t.amount || 0), 0);
   const dt = new Date(date + 'T00:00:00');
   const dateLabel = dt.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short' });
-  const budget = dailyBudget();
+  const budget = dailyNorm();
   const overBudget = budget > 0 && totalSpent > budget;
   const isToday = date === todayIso();
   const isFuture = date > todayIso();
@@ -9397,8 +9370,8 @@ function renderSparkDayPanel() {
       const verdict = totalSpent === 0
         ? 'Безрасходный день — это плюс к подушке.'
         : (overBudget
-            ? `Перебор: ${fmt(totalSpent - budget)} сверх дневного бюджета (${fmt(budget)}/день).`
-            : `В рамках бюджета (${fmt(budget)}/день, осталось бы ${fmt(budget - totalSpent)}).`);
+            ? `Сверх нормы на ${fmt(totalSpent - budget)} (норма дня ${fmt(budget)}).`
+            : `В норме (норма дня ${fmt(budget)}, запас ${fmt(budget - totalSpent)}).`);
       html += `<div style="margin-top:8px;font-size:11px;color:${verdictColor};line-height:1.5">${verdict}</div>`;
     }
   }
@@ -9422,8 +9395,7 @@ function renderPacing() {
   const dom = daysPassedInMonth();
   const dim = daysInMonth();
   const pctDay = dom / dim;
-  const budget = dailyBudget();
-  const monthlyBudget = budget * dim;
+  const monthlyBudget = dailyNorm() * dim;
   if (monthlyBudget > 0 && txExp > 0) {
     const pctSpent = txExp / monthlyBudget;
     row.style.display = 'flex';
@@ -9489,28 +9461,27 @@ function renderInsights() {
     });
   }
 
-  // 2. Budget breach
-  const budget = dailyBudget();
+  // 2. Сверх нормы дня
+  const budget = dailyNorm();
   if (budget > 0 && todayData.sum > budget) {
     insights.push({
       kind: 'bad', icon: '⚠️',
-      title: 'Дневной лимит превышен',
-      text: `Лимит сегодня был ${fmt(budget)}, потратил ${fmt(todayData.sum)}. Завтра стоит сократить до ${fmt(budget * 0.7)}, чтобы вернуться в график.`
+      title: 'Норма дня превышена',
+      text: `Норма дня ${fmt(budget)}, потратил ${fmt(todayData.sum)}. Завтра сократи до ${fmt(budget * 0.7)}, чтобы вернуться в график.`
     });
   }
 
-  // 3. Streak celebration
+  // 3. Серия дней в норме — из getDisciplineSnapshot, чтобы совпадала с блоком дисциплины.
   const daily14 = daily.slice(-14);
   if (budget > 0) {
-    const underRun = [...daily14].reverse().reduce((acc, d) => {
-      if (d.sum <= budget && d.sum >= 0) return acc + (acc >= 0 ? 1 : 0);
-      return -1;
-    }, 0);
-    if (underRun >= 3) {
+    const disc = getDisciplineSnapshot();
+    if (disc.streak >= 3) {
       insights.push({
         kind: 'good', icon: '🔥',
-        title: `${underRun} дней подряд в бюджете`,
-        text: `Отличная серия! Если продержишься ещё неделю в этом темпе — к концу месяца сэкономишь около ${fmt(budget * 0.2 * 30)}.`
+        title: `${disc.streak} ${pluralRu(disc.streak, 'день', 'дня', 'дней')} подряд в норме`,
+        text: disc.surplusToDate > 0
+          ? `Серия держится. Сверх нормы в этом месяце уже отложено ${fmt(disc.surplusToDate)}.`
+          : `Серия держится, но месяц пока в минусе к норме на ${fmt(-disc.surplusToDate)}: перебор был раньше.`
       });
     }
   }
@@ -9860,7 +9831,7 @@ function renderHealthMetrics() {
       ? 'В этом месяце идёшь по плану — траты соответствуют графику.'
       : (c.paceRatio >= 1.3
           ? 'Темп трат заметно выше плана. К концу месяца рискуешь уйти в перерасход — посмотри «Прогноз к концу месяца» и сократи разовые траты.'
-          : 'Темп трат немного выше плана. Не критично, но к концу месяца дневной лимит будет уменьшаться.')
+          : 'Темп трат немного выше плана. Не критично, но остаток на день к концу месяца будет уменьшаться.')
   };
 
   const metric = (label, pts, valText, tip, key) => {
@@ -10080,7 +10051,7 @@ function renderV2() {
   try { renderDisciplineBlock(); } catch (e) { console.error(e); }
 }
 
-// Блок дисциплины на дашборде: стрик дней ниже нормы + сверх плана отложено + прогноз к концу месяца.
+// Блок дисциплины на дашборде: стрик дней в норме + отложено/перебор к норме + прогноз к концу месяца.
 function renderDisciplineBlock() {
   const el = document.getElementById('discipline-block');
   if (!el) return;
@@ -10089,14 +10060,14 @@ function renderDisciplineBlock() {
   const surplusPos = d.surplusToDate >= 0;
   const projPos = d.projEndSurplus >= 0;
   const streakLine = d.streak >= 2
-    ? `<div style="font-weight:700;font-size:13px">🔥 ${d.streak} ${pluralRu(d.streak, 'день', 'дня', 'дней')} подряд ниже нормы</div>`
-    : `<div style="font-weight:700;font-size:13px">Дисциплина трат</div>`;
+    ? `<div style="font-weight:700;font-size:13px">🔥 ${d.streak} ${pluralRu(d.streak, 'день', 'дня', 'дней')} подряд в норме</div>`
+    : `<div style="font-weight:700;font-size:13px">Дисциплина трат · норма дня ${fmt(d.dailyNorm)}</div>`;
   el.style.display = 'block';
   el.innerHTML = `
     <div style="padding:12px 16px;border-radius:12px;border:1px solid var(--border);background:var(--surface2)">
       ${streakLine}
       <div style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5">
-        Сверх плана ${surplusPos ? 'отложено' : 'перебор'} <b style="color:${surplusPos ? 'var(--good)' : 'var(--accent2)'}">${surplusPos ? '+' : '−'}${fmt(Math.abs(d.surplusToDate))}</b><br>
+        К норме за месяц: ${surplusPos ? 'отложено' : 'перебор'} <b style="color:${surplusPos ? 'var(--good)' : 'var(--accent2)'}">${surplusPos ? '+' : '−'}${fmt(Math.abs(d.surplusToDate))}</b><br>
         При нынешнем темпе к концу месяца: <b style="color:${projPos ? 'var(--good)' : 'var(--accent2)'}">${projPos ? '+' : '−'}${fmt(Math.abs(d.projEndSurplus))}</b> ${projPos ? 'свободных' : 'перебор'}
       </div>
     </div>`;
@@ -10105,7 +10076,7 @@ function renderDisciplineBlock() {
 // ===== Симулятор покупки «дотяну ли» =====
 function openAffordSim() {
   const pic = getSpendingPicture();
-  const Braw = pic.breakEvenDaily;                 // сырой дневной бюджет (для гейта)
+  const Braw = pic.dailyRemaining;                 // остаток на день, без округления (для гейта)
   const B = Math.max(1, Math.round(Braw));         // для математики/слайдеров — минимум 1, без деления на 0
   const spendStep = Math.max(1, Math.round(B / 50)); // адаптивный шаг ползунка трат (≈50 делений)
   const remainingFree = pic.remainingFree;
@@ -10125,7 +10096,7 @@ function openAffordSim() {
     host.innerHTML = `
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:18px;max-width:420px;width:100%;padding:20px">
         <div style="font-family:'Unbounded',sans-serif;font-size:16px;font-weight:700;margin-bottom:8px">🛍 Дотяну ли на покупку?</div>
-        <div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px">Сейчас свободных денег на день нет (дневной бюджет 0). Сначала разберись с обязательными расходами и доходом — тогда симулятор заработает.</div>
+        <div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px">Сейчас остаток на день 0. Сначала разберись с обязательными расходами и доходом — тогда симулятор заработает.</div>
         <button class="btn btn-primary" style="width:100%" onclick="closeAffordSim()">Понятно</button>
       </div>`;
     return;
@@ -10134,7 +10105,7 @@ function openAffordSim() {
   host.innerHTML = `
     <div style="background:var(--surface);border:1px solid var(--border);border-radius:18px;max-width:420px;width:100%;padding:20px;max-height:88vh;overflow:auto">
       <div style="font-family:'Unbounded',sans-serif;font-size:16px;font-weight:700;margin-bottom:2px">🛍 Дотяну ли на покупку?</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:14px">Свободно в день: <b style="color:var(--text)">${fmt(B)}</b></div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:14px">Остаток на день: <b style="color:var(--text)">${fmt(B)}</b></div>
       <div class="form-group">
         <label>Цена покупки, ₽</label>
         <input id="aff-price" type="number" inputmode="decimal" placeholder="20000" oninput="updateAffordSim('price')">
@@ -10211,7 +10182,7 @@ function updateAffordSim(driver) {
   const feasText = res.feasibleThisMonth ? '✓ успеешь в этом месяце' : '⚠ дольше, чем осталось дней в месяце';
   const endPos = res.endSurplus >= 0;
   const buyNow = res.buyNow.canNow
-    ? `Или купить сейчас → бюджет станет <b>${fmt(res.buyNow.leftDaily)}/день</b> до конца месяца`
+    ? `Или купить сейчас → остаток на день станет <b>${fmt(res.buyNow.leftDaily)}</b> до конца месяца`
     : `Сейчас не хватает <b style="color:var(--accent2)">${fmt(res.buyNow.shortfall)}</b>`;
   ro.innerHTML = `
     <div>Откладываю <b style="color:var(--good)">${fmt(res.perDaySaved)}/день</b></div>

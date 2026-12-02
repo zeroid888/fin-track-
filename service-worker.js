@@ -1,6 +1,6 @@
 // service-worker.js — офлайн-кеш для «Мои финансы»
 // При обновлении index.html — поднять CACHE_VERSION, иначе пользователи будут видеть старую версию.
-const CACHE_VERSION = 'fintrack-v25';
+const CACHE_VERSION = 'fintrack-v26';
 const CORE_ASSETS = [
   './',
   './index.html',

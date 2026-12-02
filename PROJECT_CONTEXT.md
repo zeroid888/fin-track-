@@ -59,7 +59,7 @@ Daniel, по его собственным словам — «финансово
 | Зона | Функции |
 |---|---|
 | Дашборд | `renderDashboard`, `renderHealthScore`, `renderSparkAndStreaks`, `renderUpcomingCalendar` |
-| Денежный поток | `getCashflowSnapshot`, `dailyBudget`, `totalIncome`, `monthlyIncome`, `totalExpenses`, `totalCredits`, `totalHabitsMonthly` |
+| Денежный поток | `getCashflowSnapshot`, `dailyNorm` (норма дня), `dailyRemaining` (остаток на день), `totalIncome`, `monthlyIncome`, `totalExpenses`, `totalCredits`, `totalHabitsMonthly` |
 | Привычки | `addHabit`, `habitMonthlyCost`, `habitOccurrencesPerMonth`, `habitAffordability` |
 | Авто-списания | `findPendingDeductions`, `applyDeduction`, `markDeductionPaidExternally`, `markDeductionSkipped`, `undoDeductionThisMonth` |
 | Доход за день | `logIncomeForToday` (Bitzone, тимлид) |
