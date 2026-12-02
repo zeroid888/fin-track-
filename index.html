@@ -1534,6 +1534,9 @@ button:focus, a:focus { outline: none; }
        Модалка сама всплывает только в узком окне выплат; баннер даёт открыть её в любой момент. -->
   <div id="pending-banner" style="display:none;margin-bottom:12px"></div>
 
+  <!-- BACKUP BANNER — данные только в localStorage устройства; напоминание, если бэкапа не было >7 дней -->
+  <div id="backup-banner" style="display:none;margin-bottom:12px"></div>
+
   <!-- LAST ENTRY HINT — показывает дату последней введённой транзакции и подсвечивает пропуски -->
   <div id="dash-last-entry" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.4"></div>
 
@@ -2457,6 +2460,7 @@ button:focus, a:focus { outline: none; }
       Все твои данные хранятся <strong>только на этом устройстве</strong> (в браузере). Чтобы не потерять их при обновлениях или переходе на другое устройство — сделай бэкап в файл. Файл можно открыть потом на любом устройстве и восстановить всё обратно.
     </div>
     <button class="btn btn-primary" onclick="exportData()">📤 Сохранить данные в файл</button>
+    <div id="backup-last-line" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
     <div class="form-group" style="margin-top:14px">
       <label>Восстановить из файла</label>
       <input type="file" id="import-data-file" accept=".json">
@@ -2556,7 +2560,8 @@ let state = {
   userRules: [],    // правила автокатегоризации, заданные пользователем через UI «Переразметить контрагентов». { key, cat, createdAt }
   avgCheckTarget: null, // ₽/день — целевой средний чек на жизнь (ориентир); null = считать из истории транзакций
   monthlyReviews: {}, // итоги закрытых месяцев: 'YYYY-MM' → замороженный объект разбора (computeMonthlyReview)
-  lastReviewSeen: null // 'YYYY-MM' — последний месяц, для которого показана авто-модалка итога (защита от повтора)
+  lastReviewSeen: null, // 'YYYY-MM' — последний месяц, для которого показана авто-модалка итога (защита от повтора)
+  lastExportAt: null // ISO-время последнего успешного exportData(); null = бэкапа не было
 };
 
 // AUDIT P0-5 [FIXED 2026-05-14] | save() обёрнут в try/catch + блокировка через __SAVE_BLOCKED__,
@@ -2588,7 +2593,7 @@ function load() {
       // 1. Берём всё, что было сохранено, поверх дефолтов
       // AUDIT P0-8 [FIXED 2026-05-14] | Whitelist разрешённых ключей — мусор/фантомы из бэкапа
       // в state не попадают. При будущем переименовании поля добавь шаг миграции ниже.
-      const ALLOWED_KEYS = ['incomes', 'expenses', 'transactions', 'credits', 'goals', 'habits', 'balances', 'rates', 'lastImport', 'userRules', 'avgCheckTarget', 'monthlyReviews', 'lastReviewSeen'];
+      const ALLOWED_KEYS = ['incomes', 'expenses', 'transactions', 'credits', 'goals', 'habits', 'balances', 'rates', 'lastImport', 'userRules', 'avgCheckTarget', 'monthlyReviews', 'lastReviewSeen', 'lastExportAt'];
       ALLOWED_KEYS.forEach(k => {
         if (parsed[k] !== undefined) state[k] = parsed[k];
       });
@@ -2617,6 +2622,7 @@ function load() {
       // Итоги месяцев: карта 'YYYY-MM' → замороженный объект разбора; lastReviewSeen — строка YYYY-MM или null.
       if (!state.monthlyReviews || typeof state.monthlyReviews !== 'object' || Array.isArray(state.monthlyReviews)) state.monthlyReviews = {};
       if (typeof state.lastReviewSeen !== 'string' || !/^\d{4}-\d{2}$/.test(state.lastReviewSeen)) state.lastReviewSeen = null;
+      state.lastExportAt = normalizeLastExportAt(state.lastExportAt);
 
       // 3. Добавляем новые поля старым записям (backward-compat)
       state.incomes.forEach(i => {
@@ -8522,6 +8528,9 @@ function exportData() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    state.lastExportAt = new Date().toISOString();
+    save();
+    try { renderBackupReminder(); } catch (e) { console.error(e); }
     alert('Бэкап сохранён. Положи файл в надёжное место (iCloud, почта, облако).');
   } catch (e) {
     console.error(e);
@@ -8557,14 +8566,17 @@ function importData() {
           fileEl.value = '';
           return;
         }
+        // Дата бэкапа на этом устройстве не должна теряться из-за битого поля в файле
+        const prevExportAt = normalizeLastExportAt(state.lastExportAt);
         // Сохраняем в localStorage и перезагружаем через load() — чтобы отработала миграция
         localStorage.setItem('myfinance_v2', JSON.stringify(loaded));
         // Сбрасываем state в дефолты со ВСЕМИ полями и заново загружаем
         state = {
           incomes: [], expenses: [], transactions: [], credits: [],
-          goals: [], habits: [], balances: [], rates: { USD: 75, USDT: 75 }, lastImport: null, userRules: []
+          goals: [], habits: [], balances: [], rates: { USD: 75, USDT: 75 }, lastImport: null, userRules: [], lastExportAt: null
         };
         load();
+        if (!state.lastExportAt && prevExportAt) { state.lastExportAt = prevExportAt; save(); }
         renderAll();
         alert(`Данные восстановлены! Доходов: ${state.incomes.length}, расходов: ${state.expenses.length}, транзакций: ${state.transactions.length}, балансов: ${state.balances.length}`);
         fileEl.value = '';
@@ -9542,6 +9554,7 @@ function renderV2() {
   try { renderHealthMetrics(); } catch (e) { console.error(e); }
   try { renderCreditCards(); } catch (e) { console.error(e); }
   try { renderPendingBanner(); } catch (e) { console.error(e); }
+  try { renderBackupReminder(); } catch (e) { console.error(e); }
   try { renderDisciplineBlock(); } catch (e) { console.error(e); }
 }
 
@@ -9718,6 +9731,31 @@ function renderPendingBanner() {
         <div style="font-size:12px;color:var(--muted);margin-top:2px">${esc(parts.join(' · '))} — нажми, чтобы отметить</div>
       </div>
       <div style="font-size:13px;color:var(--accent2);font-weight:700;white-space:nowrap">Открыть →</div>
+    </div>`;
+}
+
+// Баннер бэкапа на дашборде (>7 дней или ни разу) + строка даты в разделе «Бэкап».
+function renderBackupReminder() {
+  const age = backupAgeDays(state.lastExportAt);
+  const line = document.getElementById('backup-last-line');
+  if (line) {
+    line.textContent = age === null
+      ? 'Последний бэкап: ещё не было'
+      : `Последний бэкап: ${new Date(state.lastExportAt).toLocaleString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` + (age > 0 ? ` (${age} ${pluralRu(age, 'день', 'дня', 'дней')} назад)` : ' (сегодня)');
+    line.style.color = (age === null || age > 7) ? 'var(--accent2)' : 'var(--muted)';
+  }
+  const el = document.getElementById('backup-banner');
+  if (!el) return;
+  if (!hasUserData() || (age !== null && age <= 7)) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const title = age === null ? 'Бэкапа ещё не было' : `Бэкап ${age} ${pluralRu(age, 'день', 'дня', 'дней')} назад`;
+  el.style.display = 'block';
+  el.innerHTML = `
+    <div style="padding:12px 16px;border-radius:12px;border:1px solid var(--accent2);background:var(--surface2);display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div>
+        <div style="font-weight:700;font-size:14px">💾 ${title}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">Данные лежат только на этом устройстве. Удалишь приложение, и всё пропадёт.</div>
+      </div>
+      <button class="btn btn-primary" onclick="exportData()" style="width:auto;flex-shrink:0;white-space:nowrap;padding:8px 12px;font-size:13px">Сохранить бэкап</button>
     </div>`;
 }
 

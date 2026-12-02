@@ -286,3 +286,30 @@ test('importDedupKeys: полный и смягчённый ключ', () => {
   assert.strictEqual(m.smart, k.smart);
   assert.notStrictEqual(m.full, k.full);
 });
+
+test('normalizeLastExportAt: валидная ISO-строка или null', () => {
+  const c = makeCtx('2026-02-15');
+  assert.strictEqual(c.normalizeLastExportAt('2026-02-10T09:00:00.000Z'), '2026-02-10T09:00:00.000Z');
+  assert.strictEqual(c.normalizeLastExportAt(undefined), null);
+  assert.strictEqual(c.normalizeLastExportAt(null), null);
+  assert.strictEqual(c.normalizeLastExportAt(12345), null);
+  assert.strictEqual(c.normalizeLastExportAt({}), null);
+  assert.strictEqual(c.normalizeLastExportAt('вчера'), null);
+  assert.strictEqual(c.normalizeLastExportAt('2026-13-45T00:00:00Z'), null);
+});
+
+test('backupAgeDays: дни с бэкапа, null если не было', () => {
+  const c = makeCtx('2026-02-15');
+  assert.strictEqual(c.backupAgeDays(null), null);
+  assert.strictEqual(c.backupAgeDays('мусор'), null);
+  assert.strictEqual(c.backupAgeDays(new c.Date(2026, 1, 15, 8).toISOString()), 0);
+  assert.strictEqual(c.backupAgeDays(new c.Date(2026, 1, 7, 12).toISOString()), 8);
+  assert.strictEqual(c.backupAgeDays(new c.Date(2026, 0, 15, 12).toISOString()), 31);
+});
+
+test('hasUserData: пустая установка vs есть данные', () => {
+  const c = makeCtx('2026-02-15');
+  assert.strictEqual(c.hasUserData(), false);
+  assert.strictEqual(c.hasUserData({ transactions: [{ id: 1 }] }), true);
+  assert.strictEqual(c.hasUserData({ balances: [] , rates: {} }), false);
+});

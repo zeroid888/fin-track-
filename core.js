@@ -524,3 +524,25 @@ function importDedupKeys(date, name, amount, type) {
   const nm = String(name || '').trim().toLowerCase();
   return { full: `${date}|${nm}|${amt}|${tp}`, smart: `${date}|${amt}|${tp}` };
 }
+
+// ===== Бэкап =====
+// lastExportAt: валидная ISO-строка даты или null (битые значения из старых данных/файла → null).
+function normalizeLastExportAt(v) {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(v)) return null;
+  return isFinite(new Date(v).getTime()) ? v : null;
+}
+// Сколько полных календарных дней прошло с последнего бэкапа; null = бэкапа не было.
+function backupAgeDays(lastExportAt) {
+  const iso = normalizeLastExportAt(lastExportAt);
+  if (!iso) return null;
+  const d = new Date(iso), now = new Date();
+  const a = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const b = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.max(0, Math.round((b - a) / 86400000));
+}
+// Есть ли в state хоть какие-то пользовательские данные (пустой установке бэкап не нужен).
+function hasUserData(s) {
+  s = s || state;
+  return ['incomes', 'expenses', 'transactions', 'credits', 'goals', 'habits', 'balances']
+    .some(k => Array.isArray(s[k]) && s[k].length > 0);
+}
