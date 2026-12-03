@@ -271,9 +271,9 @@ function simulateDebtPayoff(debts, budget, startMonth, maxMonths) {
   const doneMonth = ds.every(d => d.balance <= 0.5) ? rows[rows.length - 1]?.month || startMonth : null;
   return { rows, doneMonth, totalInterest, shortfallMonths: shortfall, debts: ds.map(d => ({ id: d.id, name: d.name, paidOff: d.paidOff, interest: d.interest })) };
 }
-// Тот же расчёт, но только минимальные платежи — «как будет по графику».
+// Тот же расчёт, но только минимальные платежи — «как будет по графику». Льготный долг гасится к дедлайну и тут.
 function simulateMinimumOnly(debts, startMonth) {
-  return simulateDebtPayoff(debts.map(d => Object.assign({}, d, { graceUntil: null })), (mk, mins) => mins, startMonth, 600);
+  return simulateDebtPayoff(debts, (mk, mins) => mins, startMonth, 600);
 }
 // Долги для плана из state.credits: кредиты и кредитки с остатком, без пауз.
 function debtsFromCredits() {
@@ -452,6 +452,11 @@ function dayAllowance(dateIso) {
   }
   const available = norm + carry;
   return { norm, carry, available, spent, left: available - spent };
+}
+// Дата первой записи учёта: дни до неё — не «безрасходные» и не серия, данных просто нет.
+function firstTxDate() {
+  const ds = (state.transactions || []).map(t => t.date).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d || ''));
+  return ds.length ? ds.reduce((a, b) => (a < b ? a : b)) : null;
 }
 function dailyNorm() { return getSpendingPicture().dailyNorm; }
 function dailyRemaining() { return getSpendingPicture().dailyRemaining; }

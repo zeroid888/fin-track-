@@ -6854,7 +6854,7 @@ function renderDebtPlan() {
   const base = simulateMinimumOnly(debts, start);
   const total = debts.reduce((s, d) => s + d.balance, 0);
   const mins = debts.reduce((s, d) => s + d.minPayment, 0);
-  const saving = base.totalInterest - r.totalInterest;
+  const saving = base.doneMonth ? base.totalInterest - r.totalInterest : null;
   const byId = Object.fromEntries(r.debts.map(d => [d.id, d]));
   const cost = d => (d.rate || 0) + (d.extraRate || 0) * 12;
   const ordered = [...debts].sort((a, b) => (byId[a.id].paidOff || '9999') < (byId[b.id].paidOff || '9999') ? -1 : 1);
@@ -6897,7 +6897,7 @@ function renderDebtPlan() {
     <div class="dp-hero">
       <div class="num-label">Всё закрыто к</div>
       <div class="big-num ${r.doneMonth ? 'green' : 'red'}">${r.doneMonth ? fmtMonthKey(r.doneMonth) : 'не закрывается'}</div>
-      ${saving > 0 ? `<div class="dp-saving">экономия <b>${fmt(saving)}</b> против одних минимумов</div>` : ''}
+      ${saving > 0 ? `<div class="dp-saving">экономия <b>${fmt(saving)}</b> против одних минимумов</div>` : base.doneMonth ? '' : `<div class="dp-saving" style="color:var(--accent2)">одними минимумами долг не закрывается</div>`}
     </div>
     <div class="daily-formula dp-facts">
       <div class="df-row"><span>Всего долгов</span><strong>${fmt(total)}</strong></div>
@@ -6915,7 +6915,7 @@ function renderDebtPlan() {
         <input type="month" value="${plan.startMonth || ''}" onchange="setDebtPlanStart(this.value)"></div>
     </div>
     ${r.shortfallMonths ? `<div class="alert danger" style="margin-top:14px;margin-bottom:0">⚠ Бюджета не хватает на минимальные платежи в ${r.shortfallMonths} мес. Это просрочка и штрафы.</div>` : ''}
-    ${payRows.length ? `<div class="dp-sub">В день зарплаты</div>
+    ${payRows.length ? `<div class="dp-sub">В день зарплаты${plan.startMonth && start < plan.startMonth ? ` · с ${fmtMonthKey(plan.startMonth)}` : ''}</div>
       <div class="dp-hint">Сразу на долги, до любых трат:</div>
       <div class="dp-chips">${payRows.map(p => `<div class="dp-chip"><b>${p.day}-го</b> ${fmt(p.amt)} <span>· ${esc(p.name)}</span></div>`).join('')}</div>` : ''}
     <div class="dp-sub">Порядок погашения</div>
@@ -8995,7 +8995,9 @@ function renderSparkAndStreaks() {
   // Текущая серия — та же, что в блоке дисциплины, чтобы на экране не было двух разных «дней в норме».
   let best = 0, run = 0;
   const daily60 = dailyExpenseTotals(60);
+  const ftx = firstTxDate();
   daily60.forEach(d => {
+    if (!ftx || d.date < ftx || d.date >= todayIsoStr) { run = 0; return; }
     if (budget > 0 && d.sum <= budget && d.sum >= 0) { run++; best = Math.max(best, run); }
     else run = 0;
   });
@@ -9181,7 +9183,8 @@ function renderInsights() {
   }
 
   // 4. No-spend day
-  const zeroDays = daily14.filter(d => d.sum === 0).length;
+  const ftx14 = firstTxDate();
+  const zeroDays = daily14.filter(d => ftx14 && d.date >= ftx14 && d.date < todayIso() && d.sum === 0).length;
   if (zeroDays >= 4) {
     insights.push({
       kind: 'good', icon: '🌱',
