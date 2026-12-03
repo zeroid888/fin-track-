@@ -1494,7 +1494,7 @@ button:focus, a:focus { outline: none; }
 }
 .stat-card-txn { border-color: var(--border); }
 .stat-card-pay { border-color: var(--border); }
-.stat-card-txn .big-num { color: var(--accent2); }
+.stat-card-txn .big-num { color: var(--text); }
 .stat-card-pay .big-num { color: var(--good); font-size: 17px !important; }
 
 /* ============================================================
@@ -1612,6 +1612,85 @@ input[type=range]::-moz-range-thumb {
 .dp-table td { padding: 7px 0; border-top: 0.5px solid var(--border-soft); }
 .dp-table th + th, .dp-table td + td { text-align: right; }
 
+
+/* ───── Редизайн 2026-12: нижняя навигация, hero «Можно сегодня», сводка долгов ───── */
+:root { --tabbar-h: 62px; }
+.nav {
+  position: fixed; top: auto !important; left: 0; right: 0;
+  bottom: 0; z-index: 150;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 0;
+  padding: 6px calc(env(safe-area-inset-right) + 6px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 6px);
+  border-bottom: none; border-top: 0.5px solid var(--border);
+  overflow: visible;
+  background: rgba(235, 228, 211, 0.94);
+}
+.nav .tab {
+  flex-direction: column; justify-content: center; gap: 3px;
+  min-height: 50px; padding: 4px 2px;
+  font-size: 10.5px !important; border: none; background: transparent; box-shadow: none;
+}
+.nav .tab .nav-ic { width: 22px; height: 22px; }
+.nav .tab.active { background: transparent; color: var(--text); box-shadow: none; }
+.nav .tab.active .nav-ic { stroke-width: 2; }
+.nav .tab.nav-sec { display: none; }
+body { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 24px) !important; }
+.fab { bottom: calc(env(safe-area-inset-bottom) + var(--tabbar-h) + 14px); }
+
+.more-sheet { position: fixed; inset: 0; z-index: 140; background: rgba(31,27,21,0.28); display: none; }
+.more-sheet.open { display: block; }
+.more-sheet-panel {
+  position: absolute; left: 10px; right: 10px;
+  bottom: calc(env(safe-area-inset-bottom) + var(--tabbar-h) + 10px);
+  background: var(--surface); border: 0.5px solid var(--border); border-radius: 16px;
+  padding: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  box-shadow: 0 12px 32px rgba(31,27,21,0.18);
+}
+.more-item {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 72px; border: none; background: transparent; border-radius: 12px;
+  color: var(--text); font-size: 12.5px; font-family: inherit; cursor: pointer;
+}
+.more-item:active { background: var(--surface2); }
+.more-item .nav-ic { width: 24px; height: 24px; }
+
+.hero-today { padding: 20px 18px 18px; }
+.hero-label { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.hero-num { font-size: 52px; line-height: 1.05; font-weight: 700; letter-spacing: -1.5px; margin: 6px 0 14px; font-variant-numeric: tabular-nums; color: var(--text); }
+.hero-num.bad { color: var(--accent2); }
+.hero-bar { height: 8px; border-radius: 999px; background: var(--surface3); overflow: hidden; }
+.hero-bar-fill { height: 100%; width: 0; border-radius: 999px; background: var(--good); transition: width .3s; }
+.hero-bar-fill.bad { background: var(--accent2); }
+.hero-meta { font-size: 13px; color: var(--muted); margin-top: 10px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.hero-add { width: 100%; margin-top: 16px; min-height: 48px; font-size: 15px; }
+
+.debt-mini { cursor: pointer; }
+.debt-mini-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.debt-mini-go { font-size: 13px; color: var(--muted); }
+.debt-mini-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 12px; }
+.debt-mini-date { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; color: var(--good); }
+.debt-mini-date.bad { color: var(--accent2); }
+.debt-mini-sum { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.debt-mini-left { text-align: right; }
+.debt-mini-sub { font-size: 12.5px; color: var(--muted); }
+.hero-bar-fill.good { background: var(--good); }
+
+.dash-more { margin-top: 4px; }
+.dash-more > summary {
+  list-style: none; cursor: pointer; padding: 14px 16px; margin-bottom: 12px;
+  border: 0.5px dashed var(--border); border-radius: 12px; color: var(--muted); font-size: 13px; line-height: 1.4;
+}
+.dash-more > summary::-webkit-details-marker { display: none; }
+.dash-more[open] > summary { color: var(--text); }
+
+.sheet-open .fab { display: none; }
+.add-form { margin-bottom: 12px; }
+.add-form > summary {
+  list-style: none; cursor: pointer; min-height: 48px; display: flex; align-items: center; padding: 0 16px;
+  background: var(--surface); border: 0.5px solid var(--border); border-radius: 12px;
+  font-size: 14px; font-weight: 600; color: var(--text);
+}
+.add-form > summary::-webkit-details-marker { display: none; }
+.add-form[open] > summary { margin-bottom: 8px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -1630,16 +1709,21 @@ input[type=range]::-moz-range-thumb {
 </div>
 
 <div class="nav">
-  <button class="tab active" onclick="showPage('dashboard', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span>Обзор</span></button>
-  <button class="tab" onclick="showPage('income', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14l7-7 7 7"/><path d="M12 7v13"/></svg><span>Доходы</span></button>
-  <button class="tab" onclick="showPage('expenses', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10l7 7 7-7"/><path d="M12 17V4"/></svg><span>Расходы</span></button>
-  <button class="tab" onclick="showPage('credits', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg><span>Кредиты</span></button>
-  <button class="tab" onclick="showPage('balances', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v0H5a2 2 0 0 0-2 2V7z"/><path d="M3 9v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2h-4a2 2 0 1 1 0-4h4V9H3z"/></svg><span>Балансы</span></button>
-  <button class="tab" onclick="showPage('goals', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><span>Цели</span></button>
-  <button class="tab" onclick="showPage('habits', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 4v4h-4"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 20v-4h4"/></svg><span>Привычки</span></button>
-  <button class="tab" onclick="showPage('import', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span>Импорт</span></button>
-  <button class="tab" onclick="showPage('reviews', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-6"/><path d="M3 20h18"/></svg><span>Итоги</span></button>
-  <button class="tab" onclick="showPage('tips', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span>Советы</span></button>
+  <button class="tab active" data-page="dashboard" onclick="showPage('dashboard', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span>Обзор</span></button>
+  <button class="tab nav-sec" data-page="income" onclick="showPage('income', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 14l7-7 7 7"/><path d="M12 7v13"/></svg><span>Доходы</span></button>
+  <button class="tab" data-page="expenses" onclick="showPage('expenses', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10l7 7 7-7"/><path d="M12 17V4"/></svg><span>Расходы</span></button>
+  <button class="tab" data-page="credits" onclick="showPage('credits', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg><span>Кредиты</span></button>
+  <button class="tab" data-page="balances" onclick="showPage('balances', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v0H5a2 2 0 0 0-2 2V7z"/><path d="M3 9v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2h-4a2 2 0 1 1 0-4h4V9H3z"/></svg><span>Балансы</span></button>
+  <button class="tab nav-sec" data-page="goals" onclick="showPage('goals', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><span>Цели</span></button>
+  <button class="tab nav-sec" data-page="habits" onclick="showPage('habits', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 4v4h-4"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 20v-4h4"/></svg><span>Привычки</span></button>
+  <button class="tab nav-sec" data-page="import" onclick="showPage('import', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span>Импорт</span></button>
+  <button class="tab nav-sec" data-page="reviews" onclick="showPage('reviews', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-6"/><path d="M3 20h18"/></svg><span>Итоги</span></button>
+  <button class="tab nav-sec" data-page="tips" onclick="showPage('tips', event)"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span>Советы</span></button>
+  <button class="tab nav-more" id="nav-more-btn" onclick="toggleMoreSheet()"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg><span>Ещё</span></button>
+</div>
+
+<div class="more-sheet" id="more-sheet" onclick="if (event.target === this) toggleMoreSheet(false)">
+  <div class="more-sheet-panel" id="more-sheet-panel"></div>
 </div>
 
 <!-- DASHBOARD -->
@@ -1654,6 +1738,106 @@ input[type=range]::-moz-range-thumb {
 
   <!-- LAST ENTRY HINT — показывает дату последней введённой транзакции и подсвечивает пропуски -->
   <div id="dash-last-entry" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.4"></div>
+
+  <!-- HERO: главный ответ «сколько можно сегодня» (норма дня + копилка − потрачено) -->
+  <div class="card hero-today" id="hero-today">
+    <div class="hero-label" id="hero-label">Можно потратить сегодня</div>
+    <div class="hero-num" id="hero-num">—</div>
+    <div class="hero-bar"><div class="hero-bar-fill" id="hero-bar-fill"></div></div>
+    <div class="hero-meta" id="hero-meta"></div>
+    <button class="btn btn-primary hero-add" onclick="openQuickSheet()">＋ Добавить трату</button>
+  </div>
+
+  <!-- Долги: дата свободы, остаток, ближайший платёж -->
+  <div class="card debt-mini" id="dash-debt-card" style="display:none" onclick="showPageDirect('credits')">
+    <div class="debt-mini-head"><span class="card-title" style="margin:0">Свобода от долгов</span><span class="debt-mini-go">План →</span></div>
+    <div class="debt-mini-row">
+      <div><div class="debt-mini-date" id="debt-mini-date">—</div><div class="debt-mini-sub" id="debt-mini-sub"></div></div>
+      <div class="debt-mini-left"><div class="debt-mini-sub">осталось</div><div class="debt-mini-sum" id="debt-mini-sum">—</div></div>
+    </div>
+    <div class="hero-bar"><div class="hero-bar-fill good" id="debt-mini-bar"></div></div>
+    <div class="debt-mini-sub" id="debt-mini-next" style="margin-top:8px"></div>
+  </div>
+
+  <!-- Разовые траты + Следующая выплата — компактные стат-карточки -->
+  <div class="grid-2 stat-grid" style="margin-bottom:12px">
+    <div class="card stat-card stat-card-txn">
+      <div class="stat-card-head">
+        <span class="stat-card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10l7 7 7-7"/><path d="M12 17V4"/></svg>
+        </span>
+        <span class="stat-card-title">Разовые траты</span>
+      </div>
+      <div class="big-num" id="dash-txn-expenses">0 ₽</div>
+      <div class="num-label" id="dash-txn-count">0 операций</div>
+    </div>
+    <div class="card stat-card stat-card-pay">
+      <div class="stat-card-head">
+        <span class="stat-card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4M16 3v4"/></svg>
+        </span>
+        <span class="stat-card-title">Следующая выплата</span>
+      </div>
+      <div class="big-num" id="dash-next-pay-date">—</div>
+      <div class="num-label" id="dash-next-pay-amount">Нет данных по датам выплат</div>
+    </div>
+  </div>
+
+  <!-- Месяц — единая карточка-поток с стек-баром и разбивкой -->
+  <div class="card month-flow-card">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px">
+      <div class="card-title" style="margin-bottom:0">Месяц · поток</div>
+      <span id="dash-month-tag" class="month-flow-tag"></span>
+    </div>
+    <div class="mf-hero">
+      <div class="mf-hero-left">
+        <div class="mf-hero-label">остаётся на жизнь</div>
+        <div class="big-num" id="dash-free">0 ₽</div>
+        <div class="mf-hero-explain" id="dash-free-explain"></div>
+      </div>
+      <div class="mf-hero-right" id="dash-free-pill"></div>
+    </div>
+    <div class="mf-stack" id="mf-stack" aria-hidden="true">
+      <div class="mf-seg mf-exp"    style="width:0%"></div>
+      <div class="mf-seg mf-cr"     style="width:0%"></div>
+      <div class="mf-seg mf-goals"  style="width:0%"></div>
+      <div class="mf-seg mf-habits" style="width:0%"></div>
+      <div class="mf-seg mf-free"   style="width:0%"></div>
+    </div>
+    <div class="mf-rows">
+      <div class="mf-row in">
+        <span class="mf-dot mf-dot-in"></span>
+        <span class="mf-row-label">Доход</span>
+        <span class="mf-amt" id="dash-income">0 ₽</span>
+      </div>
+      <div class="mf-row out">
+        <span class="mf-dot mf-dot-exp"></span>
+        <span class="mf-row-label">Обязательные расходы</span>
+        <span class="mf-amt" id="dash-expenses">0 ₽</span>
+      </div>
+      <div class="mf-row out">
+        <span class="mf-dot mf-dot-cr"></span>
+        <span class="mf-row-label">Кредиты</span>
+        <span class="mf-amt" id="dash-credits">0 ₽</span>
+      </div>
+      <div class="mf-row out" id="dash-goals-row" style="display:none">
+        <span class="mf-dot mf-dot-goals"></span>
+        <span class="mf-row-label">Цели (накопления)</span>
+        <span class="mf-amt" id="dash-goals-month">0 ₽</span>
+      </div>
+      <div class="mf-row out" id="dash-habits-row" style="display:none">
+        <span class="mf-dot mf-dot-habits"></span>
+        <span class="mf-row-label">Привычки</span>
+        <span class="mf-amt" id="dash-habits-month">0 ₽</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="dash-alerts"></div>
+
+
+  <details class="dash-more" id="dash-more">
+    <summary>Подробнее: сегодня vs вчера, остаток на день, дисциплина, траты за 14 дней, планы по выплатам</summary>
 
   <!-- TODAY vs YESTERDAY -->
   <div class="card" id="today-compare-card" style="background:linear-gradient(135deg,#1a1530 0%,#0d1f2d 100%);border-color:#2d2450;margin-bottom:16px">
@@ -1786,56 +1970,6 @@ input[type=range]::-moz-range-thumb {
   <!-- V2: Smart insights -->
   <div id="dash-insights"></div>
 
-  <!-- Месяц — единая карточка-поток с стек-баром и разбивкой -->
-  <div class="card month-flow-card">
-    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px">
-      <div class="card-title" style="margin-bottom:0">Месяц · поток</div>
-      <span id="dash-month-tag" class="month-flow-tag"></span>
-    </div>
-    <div class="mf-hero">
-      <div class="mf-hero-left">
-        <div class="mf-hero-label">остаётся на жизнь</div>
-        <div class="big-num" id="dash-free">0 ₽</div>
-        <div class="mf-hero-explain" id="dash-free-explain"></div>
-      </div>
-      <div class="mf-hero-right" id="dash-free-pill"></div>
-    </div>
-    <div class="mf-stack" id="mf-stack" aria-hidden="true">
-      <div class="mf-seg mf-exp"    style="width:0%"></div>
-      <div class="mf-seg mf-cr"     style="width:0%"></div>
-      <div class="mf-seg mf-goals"  style="width:0%"></div>
-      <div class="mf-seg mf-habits" style="width:0%"></div>
-      <div class="mf-seg mf-free"   style="width:0%"></div>
-    </div>
-    <div class="mf-rows">
-      <div class="mf-row in">
-        <span class="mf-dot mf-dot-in"></span>
-        <span class="mf-row-label">Доход</span>
-        <span class="mf-amt" id="dash-income">0 ₽</span>
-      </div>
-      <div class="mf-row out">
-        <span class="mf-dot mf-dot-exp"></span>
-        <span class="mf-row-label">Обязательные расходы</span>
-        <span class="mf-amt" id="dash-expenses">0 ₽</span>
-      </div>
-      <div class="mf-row out">
-        <span class="mf-dot mf-dot-cr"></span>
-        <span class="mf-row-label">Кредиты</span>
-        <span class="mf-amt" id="dash-credits">0 ₽</span>
-      </div>
-      <div class="mf-row out" id="dash-goals-row" style="display:none">
-        <span class="mf-dot mf-dot-goals"></span>
-        <span class="mf-row-label">Цели (накопления)</span>
-        <span class="mf-amt" id="dash-goals-month">0 ₽</span>
-      </div>
-      <div class="mf-row out" id="dash-habits-row" style="display:none">
-        <span class="mf-dot mf-dot-habits"></span>
-        <span class="mf-row-label">Привычки</span>
-        <span class="mf-amt" id="dash-habits-month">0 ₽</span>
-      </div>
-    </div>
-  </div>
-
   <!-- Кредитные карты — отдельная карточка (показывается только если они есть) -->
   <div class="card" id="dash-ccards-card" style="display:none">
     <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
@@ -1843,30 +1977,6 @@ input[type=range]::-moz-range-thumb {
       <div id="dash-ccards-summary" style="font-size:11px;color:var(--muted)">—</div>
     </div>
     <div id="dash-ccards-list"></div>
-  </div>
-
-  <!-- Разовые траты + Следующая выплата — компактные стат-карточки -->
-  <div class="grid-2 stat-grid" style="margin-bottom:12px">
-    <div class="card stat-card stat-card-txn">
-      <div class="stat-card-head">
-        <span class="stat-card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10l7 7 7-7"/><path d="M12 17V4"/></svg>
-        </span>
-        <span class="stat-card-title">Разовые траты</span>
-      </div>
-      <div class="big-num" id="dash-txn-expenses">0 ₽</div>
-      <div class="num-label" id="dash-txn-count">0 операций</div>
-    </div>
-    <div class="card stat-card stat-card-pay">
-      <div class="stat-card-head">
-        <span class="stat-card-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4M16 3v4"/></svg>
-        </span>
-        <span class="stat-card-title">Следующая выплата</span>
-      </div>
-      <div class="big-num" id="dash-next-pay-date">—</div>
-      <div class="num-label" id="dash-next-pay-amount">Нет данных по датам выплат</div>
-    </div>
   </div>
 
   <div class="card">
@@ -1939,7 +2049,7 @@ input[type=range]::-moz-range-thumb {
     <div id="dash-health-metrics-list"></div>
   </div>
 
-  <div id="dash-alerts"></div>
+  </details>
 
 </div>
 
@@ -2907,15 +3017,42 @@ function safeId() {
 
 // ===== NAVIGATION =====
 function showPage(name, ev) {
-  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  const pg = document.getElementById('page-' + name);
-  if (pg) pg.classList.add('active');
-  const target = (ev && ev.currentTarget) || (ev && ev.target) || (typeof event !== 'undefined' ? event.target : null);
-  if (target && target.classList) target.classList.add('active');
-  renderAll();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  showPageDirect(name);
 }
+// Подсветка нижней навигации: вторичные страницы живут в «Ещё» — подсвечиваем её.
+function setActiveNav(name) {
+  document.querySelectorAll('.nav .tab').forEach(t => t.classList.remove('active'));
+  const btn = document.querySelector(`.nav .tab[data-page="${name}"]`);
+  if (!btn) return;
+  if (btn.classList.contains('nav-sec')) document.getElementById('nav-more-btn')?.classList.add('active');
+  else btn.classList.add('active');
+}
+function toggleMoreSheet(force) {
+  const sh = document.getElementById('more-sheet');
+  if (!sh) return;
+  const open = force === undefined ? !sh.classList.contains('open') : force;
+  if (open) {
+    const items = [...document.querySelectorAll('.nav .tab.nav-sec')].map(b =>
+      `<button class="more-item" onclick="showPageDirect('${b.dataset.page}')">${b.innerHTML}</button>`).join('');
+    document.getElementById('more-sheet-panel').innerHTML = items;
+  }
+  sh.classList.toggle('open', open);
+  document.body.classList.toggle('sheet-open', open);
+}
+// Формы «Добавить …» свёрнуты под кнопку: на экране сначала данные, форма нужна редко.
+function wrapAddForms() {
+  document.querySelectorAll('.page .card > .card-title').forEach(t => {
+    const card = t.parentElement;
+    if (!/^(Добавить|🔄\s*Перевод между)/.test(t.textContent.trim()) || card.parentElement.classList.contains('add-form')) return;
+    const d = document.createElement('details');
+    d.className = 'add-form';
+    const s = document.createElement('summary');
+    s.textContent = '＋ ' + t.textContent.trim();
+    card.parentNode.insertBefore(d, card);
+    d.appendChild(s); d.appendChild(card);
+  });
+}
+wrapAddForms();
 
 // ===== CATEGORY SELECTOR =====
 let selectedCat = '🏠 Жильё';
@@ -3460,6 +3597,7 @@ function editIncome(id) {
   const inc = state.incomes.find(i => i.id === id);
   if (!inc) return;
   editingIncomeId = id;
+  document.getElementById('inc-form-title')?.closest('details')?.setAttribute('open', '');
   document.getElementById('inc-name').value = inc.name || '';
   document.getElementById('inc-amount').value = inc.amount || '';
   const currencyEl = document.getElementById('inc-currency');
@@ -4900,7 +5038,7 @@ function renderBalances() {
             </div>
             <div style="display:flex;align-items:center;gap:4px">
               <button class="delete-btn" onclick="editBalanceAmount('${esc(b.id)}')" title="Изменить сумму">✎</button>
-              <div class="item-amount" style="color:var(--accent)">${fmtCur(b.amount, cur)}</div>
+              <div class="item-amount" style="color:var(--good)">${fmtCur(b.amount, cur)}</div>
               <button class="delete-btn" onclick="deleteBalance('${esc(b.id)}')">✕</button>
             </div>
           </div>
@@ -4929,7 +5067,7 @@ function renderBalances() {
         const used = creditCardUsed(b);
         const limit = creditCardLimit(b);
         const usedPct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
-        const tone = usedPct >= 80 ? 'var(--accent2)' : (usedPct >= 50 ? '#ff9f4f' : 'var(--accent)');
+        const tone = usedPct >= 80 ? 'var(--accent2)' : (usedPct >= 50 ? '#ff9f4f' : 'var(--good)');
         const daysLeft = daysUntilGrace(b);
         let graceLine = '';
         if (b.gracePeriodEnd) {
@@ -5223,13 +5361,13 @@ function renderHabits() {
       <div class="card-title">Норма дня до привычек</div>
       <div style="font-size:13px;color:#b0b8d0;line-height:1.6">
         После обязательных расходов, кредитов и целей у тебя остаётся около
-        <strong style="color:var(--accent)">${fmt(leftoverDaily)}</strong> в день (норма дня) на <em>всё остальное</em> — жизнь + привычки.
+        <strong style="color:var(--good)">${fmt(leftoverDaily)}</strong> в день (норма дня) на <em>всё остальное</em> — жизнь + привычки.
         Добавь привычки ниже, чтобы понять, какая часть этой суммы уйдёт на спортзал/обеды/такси.
       </div>
     </div>`;
   } else {
     const afterLife = leftoverDaily;
-    const warnColor = afterLife < 0 ? 'var(--accent2)' : (afterLife < 300 ? '#ff9f4f' : 'var(--accent)');
+    const warnColor = afterLife < 0 ? 'var(--accent2)' : (afterLife < 300 ? '#ff9f4f' : 'var(--good)');
     cardEl.innerHTML = `<div class="card">
       <div class="card-title">Что останется на обычную жизнь</div>
       <div class="grid-3" style="margin-bottom:10px">
@@ -5388,7 +5526,59 @@ function buildTodayHint(todaySum, ySum, a) {
   return s;
 }
 
+// Главная карточка Обзора: сколько можно сегодня + мини-план долгов.
+function renderHero() {
+  const numEl = document.getElementById('hero-num');
+  if (!numEl) return;
+  const a = dayAllowance(todayIso());
+  const lbl = document.getElementById('hero-label');
+  const meta = document.getElementById('hero-meta');
+  const fill = document.getElementById('hero-bar-fill');
+  if (!(a.norm > 0)) {
+    numEl.textContent = '—';
+    numEl.className = 'hero-num';
+    lbl.textContent = 'Можно потратить сегодня';
+    meta.textContent = totalIncome() > 0 ? 'Обязательства съедают весь доход: на жизнь не остаётся.' : 'Добавь доходы и обязательные платежи, чтобы посчитать норму дня.';
+    fill.style.width = '0%';
+  } else {
+    const over = a.left < 0;
+    const avail = Math.max(0, a.available);
+    lbl.textContent = over ? 'Перерасход сегодня' : 'Можно потратить сегодня';
+    numEl.textContent = fmt(Math.abs(a.left));
+    numEl.className = 'hero-num' + (over ? ' bad' : '');
+    fill.style.width = (avail > 0 ? Math.min(100, a.spent / avail * 100) : 100) + '%';
+    fill.className = 'hero-bar-fill' + (over ? ' bad' : '');
+    const parts = [`норма ${fmt(a.norm)}`];
+    if (Math.round(a.carry) > 0) parts.push(`копилка +${fmt(a.carry)}`);
+    if (Math.round(a.carry) < 0) parts.push(`перерасход прошлых дней −${fmt(-a.carry)}`);
+    if (a.spent > 0) parts.push(`потрачено ${fmt(a.spent)}`);
+    meta.textContent = parts.join(' · ');
+  }
+  // Долги
+  const card = document.getElementById('dash-debt-card');
+  if (!card) return;
+  const debts = debtsFromCredits();
+  if (!debts.length) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  const r = simulateDebtPayoff(debts, debtPlanBudgetFn(state.debtPlan), currentMonthKey(), 600);
+  const left = debts.reduce((s, d) => s + d.balance, 0);
+  const start = state.credits.filter(c => !c.paused).reduce((s, c) => s + Math.max(c.principal || 0, c.total || 0), 0);
+  document.getElementById('debt-mini-date').textContent = r.doneMonth ? fmtMonthKey(r.doneMonth) : 'не закрывается';
+  document.getElementById('debt-mini-date').className = 'debt-mini-date' + (r.doneMonth ? '' : ' bad');
+  document.getElementById('debt-mini-sub').textContent = r.doneMonth ? 'всё закрыто к этому месяцу' : 'увеличь сумму на долги в плане';
+  document.getElementById('debt-mini-sum').textContent = fmt(left);
+  document.getElementById('debt-mini-bar').style.width = (start > 0 ? Math.max(2, Math.min(100, (1 - left / start) * 100)) : 0) + '%';
+  const today = new Date().getDate();
+  const next = activeCredits().filter(c => c.payDay && (c.total || 0) > 0 && c.monthly > 0)
+    .map(c => ({ c, d: c.payDay >= today ? c.payDay - today : c.payDay + daysInMonth() - today }))
+    .sort((x, y) => x.d - y.d)[0];
+  document.getElementById('debt-mini-next').textContent = next
+    ? `Ближайший платёж: ${next.c.name} — ${fmt(next.c.monthly)} ${next.d === 0 ? 'сегодня' : `через ${next.d} ${pluralRu(next.d, 'день', 'дня', 'дней')} (${next.c.payDay}-го)`}`
+    : '';
+}
+
 function renderTodayCompare() {
+  renderHero();
   const todayStr = todayIso();
   const yStr = ymdFromDaysAgo(1);
   // Только импульсные «разовые траты»: без переводов между счетами и без плановых обязательств (аренда).
@@ -5515,13 +5705,13 @@ function renderLastEntryHint() {
   // в старом палитре fallback на --accent (тоже зелёный).
   let bgVar, colorVar, borderVar, text;
   if (diffDays <= 0) {
-    bgVar = 'var(--surface2)'; colorVar = 'var(--good, var(--accent))'; borderVar = 'var(--border-soft, var(--border))';
+    bgVar = 'var(--surface2)'; colorVar = 'var(--good)'; borderVar = 'var(--border-soft, var(--border))';
     text = `✓ Последняя запись: <strong>сегодня</strong> (${human})`;
   } else if (diffDays === 1) {
     bgVar = 'var(--surface2)'; colorVar = 'var(--muted)'; borderVar = 'var(--border-soft, var(--border))';
     text = `Последняя запись: <strong>вчера</strong> (${human})`;
   } else if (diffDays <= 7) {
-    bgVar = 'var(--surface2)'; colorVar = 'var(--accent)'; borderVar = 'var(--accent)';
+    bgVar = 'var(--surface2)'; colorVar = 'var(--good)'; borderVar = 'var(--good)';
     text = `⚠️ Последняя запись: <strong>${diffDays} дн. назад</strong> (${human}). Возможно есть пропуски — дополни из выписки во вкладке «📥 Импорт».`;
   } else {
     bgVar = 'var(--surface2)'; colorVar = 'var(--accent2)'; borderVar = 'var(--accent2)';
@@ -6062,7 +6252,7 @@ function renderPaycheckSplit() {
         // Базовая подпись о earmark-резервировании
         let covNote = '';
         if (o.kind === 'expense' && o.coverage > 0) {
-          covNote = `<div style="font-size:11px;color:var(--accent);margin-top:2px;line-height:1.45" title="Зарезервированный доход — это доход, привязанный к этому расходу через вкладку «Доходы → Куда копится». Он копится фоном и автоматически уменьшает то, что нужно докинуть с зарплаты.">
+          covNote = `<div style="font-size:11px;color:var(--good);margin-top:2px;line-height:1.45" title="Зарезервированный доход — это доход, привязанный к этому расходу через вкладку «Доходы → Куда копится». Он копится фоном и автоматически уменьшает то, что нужно докинуть с зарплаты.">
               💎 Полная сумма ${fmt(o.fullAmount)} ₽ — из них ${fmt(o.coverage)} ₽ уже копится фоновым доходом, доплатить с этой выплаты: <strong>${fmt(o.amount)} ₽</strong>
             </div>`;
           // Дополнительная проверка факт vs план в этом календарном месяце:
@@ -6085,7 +6275,7 @@ function renderPaycheckSplit() {
           }
         }
         const balNote = o.hasBalance
-          ? '<span style="font-size:10px;color:var(--accent)">·авто</span>'
+          ? '<span style="font-size:10px;color:var(--good)">·авто</span>'
           : '<span style="font-size:10px;color:#ff9f4f" title="Не привязан к балансу">·вручную</span>';
         return `<div style="display:flex;justify-content:space-between;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--border);gap:8px">
           <div style="min-width:0;flex:1">
@@ -6100,7 +6290,7 @@ function renderPaycheckSplit() {
 
     const statusAlert = over > 0
       ? `<div class="alert danger" style="margin:10px 0 0">⛔ Не хватает <strong>${fmt(over)}</strong>. Часть платежей придётся перенести на другую выплату или добавить доход.</div>`
-      : `<div style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5">После обязательных останется <strong style="color:var(--accent)">${fmt(leftover)}</strong> на жизнь и цели.</div>`;
+      : `<div style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5">После обязательных останется <strong style="color:var(--good)">${fmt(leftover)}</strong> на жизнь и цели.</div>`;
 
     // Если на эту дату несколько доходов — покажем их разбивку под заголовком.
     const parts = Array.isArray(pc.parts) ? pc.parts : [];
@@ -6115,7 +6305,7 @@ function renderPaycheckSplit() {
           ? `<div style="font-size:11px;color:var(--muted);margin-top:2px">конвертировано из ${parts[0].currency}</div>`
           : '');
     const hasNonRub = parts.some(p => p.currency && p.currency !== 'RUB');
-    html += `<div class="card" style="margin-bottom:12px;padding:14px;border-left:3px solid var(--accent)">
+    html += `<div class="card" style="margin-bottom:12px;padding:14px;border-left:3px solid var(--good)">
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
         <div>
           <div style="font-size:14px;font-weight:700">💰 ${pc.incomeName}</div>
@@ -6123,12 +6313,12 @@ function renderPaycheckSplit() {
           ${partsLine}
         </div>
         <div style="text-align:right">
-          <div style="font-family:'Unbounded',sans-serif;font-size:16px;font-weight:700;color:var(--accent)">+${fmt(pc.amount)}</div>
+          <div style="font-family:'Unbounded',sans-serif;font-size:16px;font-weight:700;color:var(--good)">+${fmt(pc.amount)}</div>
           <div style="font-size:11px;color:var(--muted)">${hasNonRub ? '≈ ' : ''}в ₽</div>
         </div>
       </div>
-      <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Отложить сразу: <strong style="color:${coverPct > 100 ? 'var(--accent2)' : (coverPct > 70 ? '#ff9f4f' : 'var(--accent)')}">${fmt(a.total)}</strong> (${coverPct}% выплаты)</div>
-      <div class="progress-wrap" style="margin-bottom:10px"><div class="progress-bar" style="width:${Math.min(100, coverPct)}%;background:${coverPct > 100 ? 'var(--accent2)' : (coverPct > 70 ? '#ff9f4f' : 'var(--accent)')}"></div></div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Отложить сразу: <strong style="color:${coverPct > 100 ? 'var(--accent2)' : (coverPct > 70 ? '#ff9f4f' : 'var(--good)')}">${fmt(a.total)}</strong> (${coverPct}% выплаты)</div>
+      <div class="progress-wrap" style="margin-bottom:10px"><div class="progress-bar" style="width:${Math.min(100, coverPct)}%;background:${coverPct > 100 ? 'var(--accent2)' : (coverPct > 70 ? '#ff9f4f' : 'var(--good)')}"></div></div>
       ${outflowsHtml}
       ${statusAlert}
     </div>`;
@@ -6225,7 +6415,7 @@ function renderPastPaycheck() {
   const shouldBeLeft = Math.max(0, past.amount - planned);
   const actualLeft = past.amount - factSum;
   const delta = shouldBeLeft - actualLeft; // >0 — потратил больше плана
-  const deltaColor = delta > 0 ? 'var(--accent2)' : 'var(--accent)';
+  const deltaColor = delta > 0 ? 'var(--accent2)' : 'var(--good)';
   const deltaSign = delta > 0 ? '−' : '+';
 
   card.style.display = 'block';
@@ -6236,7 +6426,7 @@ function renderPastPaycheck() {
     : 'идёт сейчас';
   wrap.innerHTML = `
     <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.5">
-      Последняя зарплата: <strong style="color:var(--accent)">${past.incomeName}, +${fmt(past.amount)} от ${pcDateLbl}</strong>.
+      Последняя зарплата: <strong style="color:var(--good)">${past.incomeName}, +${fmt(past.amount)} от ${pcDateLbl}</strong>.
       Период до следующей выплаты (${endLbl}) — ${statusText}.
     </div>
     <div class="grid-2" style="gap:10px;margin-bottom:10px">
@@ -6252,11 +6442,11 @@ function renderPastPaycheck() {
     <div class="grid-2" style="gap:10px;margin-bottom:10px">
       <div style="padding:10px;background:var(--surface2);border-radius:10px">
         <div style="font-size:11px;color:var(--muted)">Должно было остаться</div>
-        <div style="font-family:'Unbounded',sans-serif;font-size:16px;font-weight:700;color:var(--accent)">${fmt(shouldBeLeft)}</div>
+        <div style="font-family:'Unbounded',sans-serif;font-size:16px;font-weight:700;color:var(--good)">${fmt(shouldBeLeft)}</div>
       </div>
       <div style="padding:10px;background:var(--surface2);border-radius:10px">
         <div style="font-size:11px;color:var(--muted)">Фактически осталось (прибл.)</div>
-        <div style="font-family:'Unbounded',sans-serif;font-size:16px;font-weight:700;color:${actualLeft < 0 ? 'var(--accent2)' : 'var(--accent)'}">${fmt(actualLeft)}</div>
+        <div style="font-family:'Unbounded',sans-serif;font-size:16px;font-weight:700;color:${actualLeft < 0 ? 'var(--accent2)' : 'var(--good)'}">${fmt(actualLeft)}</div>
       </div>
     </div>
     <div style="font-size:12px;color:${deltaColor};line-height:1.5">
@@ -6377,14 +6567,14 @@ function renderUpcomingCalendar() {
     // Но если день один из крайних (сегодня) или значимых (остаток близко к 0) — можно показать.
     if (day.items.length === 0) return;
 
-    const leftColor = day.income > day.expense + lifeSpend ? 'var(--accent)' : 'var(--accent2)';
+    const leftColor = day.income > day.expense + lifeSpend ? 'var(--good)' : 'var(--accent2)';
     html += `<div style="border-left:3px solid ${leftColor};padding:10px 12px;margin-bottom:10px;background:var(--bg2);border-radius:8px">
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
         <div style="font-size:13px;font-weight:600">${dayLabel} <span style="color:var(--muted);font-weight:400">· ${weekDay}</span></div>
         <div style="font-size:11px;color:var(--muted)">остаток ≈ ${fmt(running)}</div>
       </div>`;
     day.items.forEach(ev => {
-      const color = ev.kind === 'income' ? 'var(--accent)' : (ev.kind === 'credit' ? 'var(--accent2)' : '#ff9f4f');
+      const color = ev.kind === 'income' ? 'var(--good)' : (ev.kind === 'credit' ? 'var(--accent2)' : '#ff9f4f');
       const sign = ev.kind === 'income' ? '+' : '−';
       html += `<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px">
         <span>${esc(ev.icon)} ${esc(ev.name)}</span>
@@ -6401,7 +6591,7 @@ function renderUpcomingCalendar() {
   });
 
   const net = totalIn - totalOut - totalLife;
-  const netColor = net >= 0 ? 'var(--accent)' : 'var(--accent2)';
+  const netColor = net >= 0 ? 'var(--good)' : 'var(--accent2)';
 
   // Шапка: 4 колонки с новой «Чек жизни за 14 дн»
   const lifeHeader = avgDaily > 0
@@ -6416,7 +6606,7 @@ function renderUpcomingCalendar() {
 
   html = `<div class="grid-3" style="margin-bottom:10px">
     <div><div style="font-size:11px;color:var(--muted)">Поступит</div>
-      <div style="font-family:'Unbounded',sans-serif;font-size:15px;font-weight:700;color:var(--accent)">${fmt(totalIn)}</div></div>
+      <div style="font-family:'Unbounded',sans-serif;font-size:15px;font-weight:700;color:var(--good)">${fmt(totalIn)}</div></div>
     <div><div style="font-size:11px;color:var(--muted)">Плановые списания</div>
       <div style="font-family:'Unbounded',sans-serif;font-size:15px;font-weight:700;color:var(--accent2)">${fmt(totalOut)}</div></div>
     <div><div style="font-size:11px;color:var(--muted)">Итого за 14 дн</div>
@@ -6513,7 +6703,7 @@ function renderIncome() {
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
         <button class="btn btn-primary" style="padding:8px 12px;font-size:12px;flex:1;min-width:150px" onclick="logIncomeForToday('${i.id}')">＋ Зафиксировать сегодня</button>
         ${missedBtn}
-        <span style="font-size:12px;color:${loggedTodayRub > 0 ? 'var(--accent)' : 'var(--muted)'};align-self:center">${todayText}</span>
+        <span style="font-size:12px;color:${loggedTodayRub > 0 ? 'var(--good)' : 'var(--muted)'};align-self:center">${todayText}</span>
       </div>` : '';
 
     // Плановые выплаты — показываем статус ближайшей и кнопку "Получил"
@@ -6580,7 +6770,7 @@ function renderIncome() {
   const total = totalIncome();
   html += `<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between">
     <span style="font-size:13px;color:var(--muted)">Итого в месяц</span>
-    <span style="font-family:'Unbounded',sans-serif;font-size:15px;font-weight:700;color:var(--accent)">${fmt(total)}</span>
+    <span style="font-family:'Unbounded',sans-serif;font-size:15px;font-weight:700;color:var(--good)">${fmt(total)}</span>
   </div></div>`;
   list.innerHTML = html;
 }
@@ -6637,7 +6827,7 @@ function renderExpenses() {
             ? `<button class="btn btn-ghost" style="padding:2px 8px;font-size:10px;color:var(--accent2)" onclick="undoDeductionThisMonth('${e.id}')">↶ Откатить списание этого месяца</button>`
             : '';
           statusLine = `<div style="font-size:11px;margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <span style="color:${paidThisMonth ? 'var(--accent)' : '#ff9f4f'}">${paidThisMonth ? '✅ Оплачено в этом месяце' : '⏳ Ожидает списания'}</span>
+            <span style="color:${paidThisMonth ? 'var(--good)' : '#ff9f4f'}">${paidThisMonth ? '✅ Оплачено в этом месяце' : '⏳ Ожидает списания'}</span>
             <span style="color:var(--muted)">→ след. ${nextLabel}</span>
             ${paidCount > 0 ? `<span style="color:var(--muted)">· всего списано ${paidCount}</span>` : ''}
             ${undoBtn}
@@ -6656,8 +6846,8 @@ function renderExpenses() {
             .join(', ');
           const pct = Math.min(100, Math.round((cov / Math.max(1, e.amount)) * 100));
           const fully = cov >= e.amount;
-          coverageLine = `<div style="margin-top:6px;padding:8px 10px;background:#0f2d1f;border-radius:8px;border-left:3px solid var(--accent)">
-            <div style="font-size:11px;color:var(--accent);font-weight:700;margin-bottom:2px">🔒 Покрывается: ${sources}</div>
+          coverageLine = `<div style="margin-top:6px;padding:8px 10px;background:#0f2d1f;border-radius:8px;border-left:3px solid var(--good)">
+            <div style="font-size:11px;color:var(--good);font-weight:700;margin-bottom:2px">🔒 Покрывается: ${sources}</div>
             <div style="font-size:11px;color:var(--muted)">${fmt(cov)}/мес из ${fmt(e.amount)} (${pct}%)${fully ? ' · 💰 с излишком копится на этот расход' : ` · нужно докинуть ${fmt(e.amount - cov)}`}</div>
           </div>`;
         }
@@ -7044,7 +7234,7 @@ function renderCredits() {
         <div><div style="font-size:11px;color:var(--muted)">Изначально</div>
           <div style="font-family:'Unbounded',sans-serif;font-size:14px;font-weight:600;color:var(--text)">${fmt(principalAmt)}</div></div>
         <div><div style="font-size:11px;color:var(--muted)">Выплачено${(c.paidTotal||0) > 0 && (principalAmt - c.total) > 0 ? '' : ' <span style="opacity:0.6">(с этого трекера)</span>'}</div>
-          <div style="font-family:'Unbounded',sans-serif;font-size:14px;font-weight:600;color:var(--accent)">${fmt(c.paidTotal||0)}</div></div>
+          <div style="font-family:'Unbounded',sans-serif;font-size:14px;font-weight:600;color:var(--good)">${fmt(c.paidTotal||0)}</div></div>
       </div>` : ''}
       ${monthsLeft > 0 ? `<div style="font-size:13px;color:var(--muted)">Осталось ~${monthsLeft} месяцев${c.termUnit === 'weeks' ? ` (≈ ${Math.ceil(monthsLeft * 30.44 / 7)} недель)` : ''} · тело закрыто на ${paidPct}%</div>
       <div class="progress-wrap"><div class="progress-bar blue" style="width:${Math.min(100,paidPct)}%"></div></div>` : ''}
@@ -7085,10 +7275,10 @@ function renderCredits() {
     ratioColor = '#ff9f4f';
   } else if (ratio > 0) {
     verdict = `✅ Нагрузка ${ratio}% — в пределах нормы (до 30-35%).`;
-    ratioColor = 'var(--accent)';
+    ratioColor = 'var(--good)';
   } else {
     verdict = '✅ Кредитов нет — отлично.';
-    ratioColor = 'var(--accent)';
+    ratioColor = 'var(--good)';
   }
 
   document.getElementById('credit-summary').style.display = 'block';
@@ -7179,7 +7369,7 @@ function renderGoals() {
           const diff = requiredMonthly - g.monthly;
           monthlyNote = diff > 0
             ? `<div style="font-size:11px;color:var(--accent2);margin-top:4px">По сроку надо ${fmt(Math.ceil(requiredMonthly))} · не хватает +${fmt(Math.ceil(diff))}/мес</div>`
-            : `<div style="font-size:11px;color:var(--accent);margin-top:4px">По сроку достаточно ${fmt(Math.ceil(requiredMonthly))}/мес — ты опережаешь</div>`;
+            : `<div style="font-size:11px;color:var(--good);margin-top:4px">По сроку достаточно ${fmt(Math.ceil(requiredMonthly))}/мес — ты опережаешь</div>`;
         } else if (g.monthly === 0) {
           monthlyNote = `<div style="font-size:11px;color:var(--accent3);margin-top:4px">Чтобы успеть к сроку — откладывай ${fmt(Math.ceil(requiredMonthly))}/мес</div>`;
         }
@@ -7189,9 +7379,9 @@ function renderGoals() {
         ? '<span class="badge badge-neutral badge-inline">⏸ пауза</span>'
         : '';
       const pauseBtn = g.paused
-        ? `<button class="delete-btn" onclick="toggleGoalPause('${g.id}')" title="Возобновить цель" style="color:var(--accent)">▶</button>`
+        ? `<button class="delete-btn" onclick="toggleGoalPause('${g.id}')" title="Возобновить цель" style="color:var(--good)">▶</button>`
         : `<button class="delete-btn" onclick="toggleGoalPause('${g.id}')" title="Поставить цель на паузу">⏸</button>`;
-      const doneBtn = `<button class="delete-btn" onclick="completeGoal('${g.id}')" title="Цель достигнута / оплачена" style="color:var(--accent)">✓</button>`;
+      const doneBtn = `<button class="delete-btn" onclick="completeGoal('${g.id}')" title="Цель достигнута / оплачена" style="color:var(--good)">✓</button>`;
 
       html += `<div class="goal-card" style="${g.paused ? 'opacity:0.65' : ''}">
         <div class="goal-header">
@@ -7209,7 +7399,7 @@ function renderGoals() {
         </div>
         <div class="goal-nums">
           <div class="goal-num-item">
-            <div class="goal-num-val" style="color:var(--accent)">${fmt(g.saved || 0)}</div>
+            <div class="goal-num-val" style="color:var(--good)">${fmt(g.saved || 0)}</div>
             <div class="goal-num-lab">накоплено</div>
           </div>
           <div class="goal-num-item">
@@ -7224,7 +7414,7 @@ function renderGoals() {
         ${monthlyNote}
         <div style="margin-top:12px;margin-bottom:4px;display:flex;justify-content:space-between">
           <span style="font-size:12px;color:var(--muted)">Прогресс</span>
-          <span style="font-size:12px;font-weight:600;color:var(--accent)">${pct}%</span>
+          <span style="font-size:12px;font-weight:600;color:var(--good)">${pct}%</span>
         </div>
         <div class="progress-wrap" style="height:8px">
           <div class="progress-bar green" style="width:${pct}%"></div>
@@ -7239,7 +7429,7 @@ function renderGoals() {
   if (done.length > 0) {
     html += `<details class="goal-done-section" style="margin-top:8px">
       <summary style="cursor:pointer;padding:12px 14px;border:0.5px solid var(--border-soft);border-radius:12px;background:var(--surface2);font-size:13px;font-weight:600;display:flex;align-items:center;gap:10px;list-style:none">
-        <span style="color:var(--accent)">✓</span>
+        <span style="color:var(--good)">✓</span>
         <span style="flex:1">Достигнутые цели</span>
         <span style="color:var(--muted);font-weight:400;font-size:12px">${done.length}</span>
       </summary>
@@ -7262,19 +7452,19 @@ function renderGoals() {
       const dateLine = g.completedAt
         ? `<div style="font-size:11px;color:var(--muted);margin-top:2px">📅 Закрыта ${g.completedAt}</div>`
         : '';
-      html += `<div class="goal-card" style="opacity:0.85;border-left:3px solid var(--accent)">
+      html += `<div class="goal-card" style="opacity:0.85;border-left:3px solid var(--good)">
         <div class="goal-header">
           <div style="min-width:0;flex:1">
             <div class="goal-name">
               <span style="text-decoration:line-through;color:var(--muted)">${esc(g.name)}</span>
-              <span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:10px;background:rgba(90,111,61,0.15);color:var(--accent);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">✓ закрыта</span>
+              <span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:10px;background:rgba(90,111,61,0.15);color:var(--good);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">✓ закрыта</span>
             </div>
             ${dateLine}
             ${sourceLine}
           </div>
           <div style="display:flex;align-items:center;gap:8px">
             <span style="font-size:24px;opacity:0.6">${esc(g.emoji)}</span>
-            <button class="delete-btn" onclick="uncompleteGoal('${g.id}')" title="Вернуть в активные" style="color:var(--accent)">↩︎</button>
+            <button class="delete-btn" onclick="uncompleteGoal('${g.id}')" title="Вернуть в активные" style="color:var(--good)">↩︎</button>
             <button class="delete-btn" onclick="deleteGoal('${esc(g.id)}')">✕</button>
           </div>
         </div>
@@ -7921,7 +8111,7 @@ function renderImportPreview(rows, byCat, sortedCats, totalInc) {
         <div style="font-size:11px;color:var(--muted);margin-top:2px">Всего: ${fmt(selectedExpTotal)}</div>
       </div>
       <div><div style="font-size:11px;color:var(--muted)">Поступления / мес</div>
-        <div style="font-family:'Unbounded',sans-serif;font-size:22px;font-weight:700;color:var(--accent)">${fmt(totalIncPerMonth)}</div>
+        <div style="font-family:'Unbounded',sans-serif;font-size:22px;font-weight:700;color:var(--good)">${fmt(totalIncPerMonth)}</div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px">Всего: ${fmt(totalInc)}</div>
       </div>
     </div>`;
@@ -7931,7 +8121,7 @@ function renderImportPreview(rows, byCat, sortedCats, totalInc) {
   if (totalInc > 0) {
     html += `<div style="padding:12px;background:var(--bg);border-radius:10px;margin-bottom:8px">
       <div style="font-size:11px;color:var(--muted)">Разница (доход − расход) / мес</div>
-      <div style="font-family:'Unbounded',sans-serif;font-size:18px;font-weight:700;color:${balancePerMonth >= 0 ? 'var(--accent)' : 'var(--accent2)'}">${balancePerMonth >= 0 ? '+' : ''}${fmt(balancePerMonth)}</div>
+      <div style="font-family:'Unbounded',sans-serif;font-size:18px;font-weight:700;color:${balancePerMonth >= 0 ? 'var(--good)' : 'var(--accent2)'}">${balancePerMonth >= 0 ? '+' : ''}${fmt(balancePerMonth)}</div>
     </div>`;
   }
   html += `</div>`;
@@ -8113,7 +8303,7 @@ function renderImportPreview(rows, byCat, sortedCats, totalInc) {
   html += `<div class="card"><div class="card-title">Последние операции (первые 40)</div>`;
   rows.slice(0, 40).forEach((r, i) => {
     const sign = r.type === 'income' ? '+' : '-';
-    const color = r.type === 'income' ? 'var(--accent)' : 'var(--accent2)';
+    const color = r.type === 'income' ? 'var(--good)' : 'var(--accent2)';
     html += `<div class="item-row">
       <div class="item-left" style="min-width:0;flex:1">
         <div class="two-row" style="min-width:0">
@@ -8417,15 +8607,13 @@ function applyImportAsHistory() {
 
 function showPageDirect(name) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   const pg = document.getElementById('page-' + name);
   if (pg) pg.classList.add('active');
-  const tabs = document.querySelectorAll('.tab');
-  const idx = { dashboard:0, income:1, expenses:2, credits:3, balances:4, goals:5, habits:6, import:7, tips:8 }[name];
-  if (idx !== undefined && tabs[idx]) tabs[idx].classList.add('active');
+  setActiveNav(name);
+  toggleMoreSheet(false);
   renderAll();
   if (name === 'import') renderImportUndo();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo(0, 0);
 }
 
 // ===== RENDER ALL =====
@@ -8638,7 +8826,7 @@ function renderReviews() {
       const r = state.monthlyReviews[k];
       if (!r) return;
       const net = r.net || 0;
-      html += `<details class="card" style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:600;font-family:'Unbounded',sans-serif;font-size:13px;list-style:none">${esc(reviewMonthLabel(k))} <span style="color:${net >= 0 ? 'var(--accent)' : 'var(--accent2)'};font-weight:400">· ${net >= 0 ? '+' : '−'}${fmt(Math.abs(net))}</span></summary><div style="margin-top:14px">${renderMonthlyReviewBody(r)}</div></details>`;
+      html += `<details class="card" style="margin-bottom:10px"><summary style="cursor:pointer;font-weight:600;font-family:'Unbounded',sans-serif;font-size:13px;list-style:none">${esc(reviewMonthLabel(k))} <span style="color:${net >= 0 ? 'var(--good)' : 'var(--accent2)'};font-weight:400">· ${net >= 0 ? '+' : '−'}${fmt(Math.abs(net))}</span></summary><div style="margin-top:14px">${renderMonthlyReviewBody(r)}</div></details>`;
     });
   } else {
     html += `<div style="font-size:12px;color:var(--muted);margin-top:18px;line-height:1.5">Закрытых месяцев пока нет. Итог за месяц появится здесь и всплывёт окном 1-го числа следующего месяца.</div>`;
@@ -9070,13 +9258,13 @@ function renderSparkDayPanel() {
           : '';
         html += `<div class="dp-row">
           <span>💰 ${esc(t.name)}${native}</span>
-          <span style="color:var(--accent)">+${fmt(t.amount)}</span>
+          <span style="color:var(--good)">+${fmt(t.amount)}</span>
         </div>`;
       });
     }
     if (!isFuture && budget > 0) {
       const ratio = totalSpent / budget;
-      const verdictColor = overBudget ? 'var(--accent2)' : (ratio > 0.8 ? '#ff9f4f' : 'var(--accent)');
+      const verdictColor = overBudget ? 'var(--accent2)' : (ratio > 0.8 ? '#ff9f4f' : 'var(--good)');
       const verdict = totalSpent === 0
         ? 'Безрасходный день — это плюс к подушке.'
         : (overBudget
@@ -9115,8 +9303,8 @@ function renderPacing() {
     let color, lab, valText;
     if (delta > 0.15) { color = 'var(--accent2)'; lab = 'Темп'; valText = `на ${Math.round(delta*100)}% выше нормы`; }
     else if (delta > 0.05) { color = '#ff9f4f'; lab = 'Темп'; valText = `чуть опережаешь`; }
-    else if (delta < -0.05) { color = 'var(--accent)'; lab = 'Темп'; valText = `ниже нормы, молодец`; }
-    else { color = 'var(--accent)'; lab = 'Темп'; valText = `в норме`; }
+    else if (delta < -0.05) { color = 'var(--good)'; lab = 'Темп'; valText = `ниже нормы, молодец`; }
+    else { color = 'var(--good)'; lab = 'Темп'; valText = `в норме`; }
     document.getElementById('dash-pacing-actual').style.background = color;
     document.getElementById('dash-pacing-lab').textContent = lab;
     const valEl = document.getElementById('dash-pacing-val');
@@ -9139,8 +9327,8 @@ function renderPacing() {
       badge.style.borderColor = 'var(--accent2)';
     } else if (budgetAll > 0) {
       badge.textContent = `+${fmt(budgetAll - projected)} сэкономишь`;
-      badge.style.color = 'var(--accent)';
-      badge.style.borderColor = 'var(--accent)';
+      badge.style.color = 'var(--good)';
+      badge.style.borderColor = 'var(--good)';
     } else {
       badge.textContent = `темп: ${fmt(projected / dim)}/день`;
     }
@@ -9461,7 +9649,7 @@ function renderCreditCards() {
     const limit = creditCardLimit(b);
     const available = b.amount || 0;
     const usedPct = limit > 0 ? Math.min(100, (used / limit) * 100) : 0;
-    const tone = usedPct >= 80 ? 'var(--accent2)' : (usedPct >= 50 ? '#ff9f4f' : 'var(--accent)');
+    const tone = usedPct >= 80 ? 'var(--accent2)' : (usedPct >= 50 ? '#ff9f4f' : 'var(--good)');
     const daysLeft = daysUntilGrace(b);
 
     // Расчёт авто-погашения по выплатам до грейса
@@ -10078,7 +10266,7 @@ function renderPendingEventsLists() {
       incHost.innerHTML = '';
     } else {
       incHost.innerHTML = `
-        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.6px;color:var(--accent);margin-bottom:8px;font-weight:700">🟢 Ожидаемые доходы</div>
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.6px;color:var(--good);margin-bottom:8px;font-weight:700">🟢 Ожидаемые доходы</div>
         ${pendingIncomes.map(p => {
           const balText = p.balanceId ? (() => {
             const b = (state.balances || []).find(x => x.id === p.balanceId);
@@ -10092,12 +10280,12 @@ function renderPendingEventsLists() {
           const sym = p.currency === 'USDT' ? '₮' : (p.currency === 'USD' ? '$' : '₽');
           const amtDisplay = p.currency === 'RUB' ? fmt(p.amount) : `${p.amount} ${sym}`;
           return `
-            <div class="card" style="margin-bottom:10px;padding:14px;border-left:3px solid var(--accent)">
+            <div class="card" style="margin-bottom:10px;padding:14px;border-left:3px solid var(--good)">
               <div style="font-family:'Unbounded',sans-serif;font-size:14px;font-weight:700;margin-bottom:4px">${esc(p.name)}</div>
               <div style="font-size:12px;color:var(--muted);margin-bottom:4px">${when}</div>
               <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
                 <div style="font-size:12px;color:var(--muted)">${balText}</div>
-                <div style="font-family:'Unbounded',sans-serif;font-size:15px;font-weight:700;color:var(--accent)">${amtDisplay}</div>
+                <div style="font-family:'Unbounded',sans-serif;font-size:15px;font-weight:700;color:var(--good)">${amtDisplay}</div>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button class="btn btn-primary" style="flex:1;min-width:130px;font-size:12px;padding:10px" onclick="confirmIncomeReceived('${esc(p.incomeId)}','${esc(p.expectedDate)}')">✅ Получил — зачислить</button>
