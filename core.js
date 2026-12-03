@@ -28,9 +28,17 @@ function parseAmount(v) {
   if (v === null || v === undefined) return NaN;
   const s = String(v).trim();
   if (!s) return NaN;
-  // Убираем пробелы и неразрывные пробелы; заменяем запятую на точку
-  const cleaned = s.replace(/[\s\u00A0]/g, '').replace(',', '.');
-  const n = parseFloat(cleaned);
+  let c = s.replace(/[\s\u00A0]/g, '');
+  // Есть и запятая, и точка — десятичный последний знак, другой разделяет тысячи.
+  // Только запятые: несколько или «1,234» (ровно 3 цифры) — тысячи; «99,5», «1234,56» — десятичная.
+  if (c.includes(',') && c.includes('.')) {
+    c = c.lastIndexOf(',') > c.lastIndexOf('.') ? c.replace(/\./g, '').replace(',', '.') : c.replace(/,/g, '');
+  } else if ((c.match(/,/g) || []).length > 1 || /^-?\d{1,3},\d{3}$/.test(c)) {
+    c = c.replace(/,/g, '');
+  } else {
+    c = c.replace(',', '.');
+  }
+  const n = parseFloat(c);
   return isFinite(n) ? n : NaN;
 }
 
@@ -350,7 +358,10 @@ function getSpendingPicture() {
   const spentThisMonth = totalTransactionExpenses();
   const remainingFree = monthlyFree - spentThisMonth;
   const dailyNorm = Math.max(0, monthlyFree) / dim;
-  const dailyRemaining = Math.max(0, remainingFree) / daysLeft;
+  // «На начало дня»: daysLeft включает сегодня, значит сегодняшние траты не вычитаем — иначе учтены дважды.
+  const spentToday = (state.transactions || []).filter(t => t.date === todayIso() && isDailySpendTx(t))
+    .reduce((s, t) => s + (t.amount || 0), 0);
+  const dailyRemaining = Math.max(0, remainingFree + spentToday) / daysLeft;
 
   // Два РАЗНЫХ средних чека: «факт» — что реально тратится (из истории транзакций);
   // «цель» — к чему стремится (ручное avgCheckTarget, может быть null).
@@ -363,7 +374,7 @@ function getSpendingPicture() {
   const targetDelta = avgTarget != null ? (dailyRemaining - avgTarget) * daysLeft : null;
 
   return {
-    monthlyFree, spentThisMonth, remainingFree, dailyNorm, dailyRemaining,
+    monthlyFree, spentThisMonth, spentToday, remainingFree, dailyNorm, dailyRemaining,
     avgFact, avgTarget, projDeltaFact, targetDelta,
     daysLeft, dim
   };

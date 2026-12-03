@@ -57,11 +57,14 @@ test('parseAmount: пробелы, NBSP, запятая', () => {
   assert.ok(Number.isNaN(c.parseAmount('abc')));
 });
 
-test('parseAmount: "50,000.50" (запятая как разделитель тысяч)', {
-  todo: 'баг: comment обещает 50000.5, код меняет первую запятую на точку и возвращает 50',
-}, () => {
+test('parseAmount: запятая как разделитель тысяч', () => {
   const c = makeCtx('2026-02-15');
   assert.strictEqual(c.parseAmount('50,000.50'), 50000.5);
+  assert.strictEqual(c.parseAmount('1,234'), 1234);
+  assert.strictEqual(c.parseAmount('1,234,567'), 1234567);
+  assert.strictEqual(c.parseAmount('1.234,56'), 1234.56);
+  assert.strictEqual(c.parseAmount('1234,56'), 1234.56);
+  assert.strictEqual(c.parseAmount('-1,5'), -1.5);
 });
 
 test('toRub / fromRub через state.rates', () => {
@@ -251,6 +254,15 @@ test('getSpendingPicture: норма дня = monthlyFree / дней в меся
   assert.strictEqual(p.dailyRemaining, 48000 / 14);
   assert.strictEqual(c.dailyNorm(), 55000 / 28);
   assert.strictEqual(c.dailyRemaining(), 48000 / 14);
+});
+
+test('getSpendingPicture: остаток на день считается на начало дня — сегодняшние траты не вычитаются дважды', () => {
+  const s = budgetState();
+  s.transactions.push({ date: '2026-02-15', type: 'expense', amount: 3000, cat: '🍔 Еда' });
+  const p = makeCtx('2026-02-15', s).getSpendingPicture();
+  assert.strictEqual(p.spentThisMonth, 10000);
+  assert.strictEqual(p.spentToday, 3000);
+  assert.strictEqual(p.dailyRemaining, 48000 / 14);
 });
 
 test('getSpendingPicture: минусовой free даёт норму 0, не отрицательную', () => {

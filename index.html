@@ -5421,7 +5421,7 @@ function fillSpendingFormula(pic, formula) {
     goals > 0 ? `<div class="df-row"><span>− Цели</span><span>${fmt(goals)}</span></div>` : '',
     habits > 0 ? `<div class="df-row"><span>− Привычки</span><span>${fmt(habits)}</span></div>` : '',
     `<div class="df-row total"><span>${pic.monthlyFree < 0 ? 'Дефицит' : 'Свободно на жизнь / мес'}</span><strong style="color:${pic.monthlyFree < 0 ? 'var(--accent2)' : 'var(--good)'}">${pic.monthlyFree < 0 ? '−' + fmt(-pic.monthlyFree) : fmt(pic.monthlyFree)}</strong></div>`,
-    pic.spentThisMonth > 0 ? `<div class="df-row"><span>− Уже потрачено в этом мес</span><span>${fmt(pic.spentThisMonth)}</span></div>` : '',
+    pic.spentThisMonth - pic.spentToday > 0 ? `<div class="df-row"><span>− Потрачено до сегодня</span><span>${fmt(pic.spentThisMonth - pic.spentToday)}</span></div>` : '',
   ].filter(Boolean).join('');
   const remainingLine = pic.dailyRemaining > 0
     ? `<div class="df-row total"><span>Остаток на день (÷ ${pic.daysLeft} дн. до конца мес)</span><strong>≈ ${fmt(pic.dailyRemaining)}</strong></div>`
@@ -5545,9 +5545,9 @@ function renderDashboard() {
     dailyEl.textContent = fmt(remainingDaily);
     dailyHeader.textContent = 'остаток на день до конца месяца';
     const parts = [];
-    // Без вердикта «остаток vs норма»: daysLeft включает сегодня, а сегодняшние траты уже вычтены — сравнение смещено.
-    if (norm > 0) parts.push(`Норма дня — ${fmt(norm)}.`);
-    if (spentToday > 0) parts.push(`Сегодня потрачено ${fmt(spentToday)}${norm > 0 ? (spentToday <= norm ? ' — в норме' : ' — сверх нормы') : ''}.`);
+    const al = dayAllowance(todayKey);
+    if (norm > 0) parts.push(`Норма дня — ${fmt(norm)}${al.carry > 0 ? `, с копилкой сегодня можно ${fmt(al.available)}` : ''}.`);
+    if (spentToday > 0) parts.push(`Сегодня потрачено ${fmt(spentToday)}${norm > 0 ? (al.left >= 0 ? ' — в рамках' : ` — перерасход ${fmt(-al.left)}`) : ''}.`);
     // ФАКТ — при нынешнем темпе (реалистичный прогноз относительно месячного бюджета на жизнь)
     if (pic.avgFact > 0) {
       if (pic.projDeltaFact >= 0) {
