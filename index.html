@@ -5193,33 +5193,40 @@ function renderHeaderDate() {
 
 // Окрашивает плитку дня (сегодня/вчера) относительно дневного плана: цвет суммы,
 // строка «из X плана», бар заполнения и дельта «меньше/больше плана».
-function paintPlanTile(prefix, sum, plan, hasPlan) {
+// Плитка дня относительно «доступно» = норма + копилка (неистраченное за прошлые дни месяца).
+function paintPlanTile(prefix, a, isToday) {
   const amtEl = document.getElementById(prefix + '-amount');
   const lineEl = document.getElementById(prefix + '-plan-line');
   const barWrap = document.getElementById(prefix + '-plan-bar-wrap');
   const bar = document.getElementById(prefix + '-plan-bar');
   const deltaEl = document.getElementById(prefix + '-delta');
-  if (!hasPlan) {
+  if (!a || !(a.norm > 0)) {
     if (amtEl) amtEl.style.color = '';
     if (lineEl) lineEl.textContent = '';
     if (deltaEl) deltaEl.textContent = '';
     if (barWrap) barWrap.style.display = 'none';
     return;
   }
-  const under = sum <= plan;
-  const diff = Math.abs(plan - sum);
+  const avail = Math.max(0, a.available);
+  const under = a.left >= 0;
   const col = under ? 'var(--good)' : 'var(--accent2)';
   if (amtEl) amtEl.style.color = col;
-  if (lineEl) lineEl.textContent = `из ${fmt(plan)} нормы дня`;
+  if (lineEl) {
+    const carry = Math.round(a.carry);
+    const parts = carry > 0 ? `норма ${fmt(a.norm)} + копилка ${fmt(carry)}`
+      : carry < 0 ? `норма ${fmt(a.norm)} − перерасход ${fmt(-carry)}` : `норма ${fmt(a.norm)}`;
+    lineEl.textContent = `из ${fmt(avail)} (${parts})`;
+  }
   if (barWrap && bar) {
     barWrap.style.display = 'block';
-    bar.style.width = Math.min(100, (sum / plan) * 100) + '%';
+    bar.style.width = (avail > 0 ? Math.min(100, (a.spent / avail) * 100) : 100) + '%';
     bar.style.background = col;
   }
   if (deltaEl) {
-    if (sum === 0) { deltaEl.textContent = 'пока 0 потрачено'; deltaEl.style.color = 'var(--muted)'; }
-    else if (under) { deltaEl.textContent = `✓ на ${fmt(diff)} меньше нормы`; deltaEl.style.color = 'var(--good)'; }
-    else { deltaEl.textContent = `⚠ на ${fmt(diff)} больше нормы`; deltaEl.style.color = 'var(--accent2)'; }
+    const left = Math.abs(a.left);
+    if (a.spent === 0 && isToday) { deltaEl.textContent = `можно ${fmt(avail)}`; deltaEl.style.color = 'var(--muted)'; }
+    else if (under) { deltaEl.textContent = isToday ? `✓ осталось ${fmt(left)}` : `✓ в копилку ${fmt(left)}`; deltaEl.style.color = 'var(--good)'; }
+    else { deltaEl.textContent = `⚠ перерасход ${fmt(left)}`; deltaEl.style.color = 'var(--accent2)'; }
   }
 }
 
@@ -5231,9 +5238,9 @@ function setTrendBadge(badge, text, kind) {
   badge.style.borderColor = kind === 'muted' ? 'var(--border)' : c;
 }
 
-// Подпись под плитками: ведёт план (уложился / перебор), сравнение с вчера — вторично.
-function buildTodayHint(todaySum, ySum, plan, hasPlan) {
-  if (!hasPlan) {
+// Подпись под плитками: сколько можно сегодня с копилкой; сравнение со вчера вторично.
+function buildTodayHint(todaySum, ySum, a) {
+  if (!a || !(a.norm > 0)) {
     if (todaySum === 0 && ySum === 0) return 'Добавь траты за сегодня и вчера — здесь покажу, тратишь ли ты больше обычного.';
     if (ySum === 0) return `Сегодня ${fmt(todaySum)}. Вчера транзакций не было — не с чем сравнить.`;
     const d = todaySum - ySum;
@@ -5241,20 +5248,16 @@ function buildTodayHint(todaySum, ySum, plan, hasPlan) {
     if (d < 0) return `📉 Сегодня на <strong>${fmt(Math.abs(d))}</strong> меньше, чем вчера — отлично.`;
     return 'Сегодня и вчера — одинаково.';
   }
-  const left = plan - todaySum;
+  const avail = Math.max(0, a.available);
   let s;
-  if (todaySum === 0) {
-    s = `Норма дня — <strong>${fmt(plan)}</strong>. Сегодня пока 0 потрачено.`;
-  } else if (left >= 0) {
-    s = `✓ В норме: потратил <strong>${fmt(todaySum)}</strong> из ${fmt(plan)}, до нормы ещё ${fmt(left)}.`;
-  } else {
-    s = `⚠ Сверх нормы на <strong>${fmt(-left)}</strong>: потратил ${fmt(todaySum)} при норме ${fmt(plan)}.`;
-  }
-  if (ySum > 0) {
+  if (a.carry < 0) s = `Копилка в минусе на <strong>${fmt(-a.carry)}</strong>: сегодня можно ${fmt(avail)} вместо нормы ${fmt(a.norm)}.`;
+  else s = `Сегодня можно <strong>${fmt(avail)}</strong>: норма ${fmt(a.norm)}${a.carry > 0 ? ` + копилка ${fmt(a.carry)}` : ''}.`;
+  if (todaySum > 0) s += a.left >= 0 ? ` Потратил ${fmt(todaySum)}, осталось ${fmt(a.left)}.` : ` Потратил ${fmt(todaySum)} — перерасход ${fmt(-a.left)}, завтра будет меньше.`;
+  else if (a.carry >= a.norm * 3) s += ` Копилку можно потратить одной крупной покупкой.`;
+  if (ySum > 0 && todaySum > 0) {
     const dy = todaySum - ySum;
     if (dy > 0) s += ` Это на ${fmt(dy)} больше вчерашнего.`;
     else if (dy < 0) s += ` И на ${fmt(-dy)} меньше вчерашнего.`;
-    else s += ` Ровно как вчера.`;
   }
   return s;
 }
@@ -5268,9 +5271,9 @@ function renderTodayCompare() {
   const yTx = state.transactions.filter(t => t.date === yStr && isDailySpend(t));
   const todaySum = todayTx.reduce((s, t) => s + t.amount, 0);
   const ySum = yTx.reduce((s, t) => s + t.amount, 0);
-  // Норма дня, а не «остаток на день»: тот ужимается от сегодняшних же трат и для вчера был бы чужим числом.
-  const plan = dailyNorm();
-  const hasPlan = plan > 0;
+  const aToday = dayAllowance(todayStr);
+  const aYest = dayAllowance(yStr);
+  const hasPlan = aToday.norm > 0;
 
   const now = new Date();
   const dateLine = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -5290,16 +5293,15 @@ function renderTodayCompare() {
   if (yAmtEl) yAmtEl.textContent = fmt(ySum);
   if (yCntEl) yCntEl.textContent = opWord(yTx.length);
 
-  // Плановая подсветка обоих дней относительно одной опорной линии.
-  paintPlanTile('today', todaySum, plan, hasPlan);
-  paintPlanTile('yesterday', ySum, plan, hasPlan);
+  paintPlanTile('today', aToday, true);
+  paintPlanTile('yesterday', aYest, false);
 
   if (!badge || !hint) return;
 
   if (hasPlan) {
-    if (todaySum === 0) setTrendBadge(badge, `норма дня ${fmt(plan)}`, 'muted');
-    else if (todaySum <= plan) setTrendBadge(badge, '✓ в норме', 'good');
-    else setTrendBadge(badge, '⚠ сверх нормы', 'over');
+    if (todaySum === 0) setTrendBadge(badge, `можно ${fmt(Math.max(0, aToday.available))}`, 'muted');
+    else if (aToday.left >= 0) setTrendBadge(badge, '✓ в рамках', 'good');
+    else setTrendBadge(badge, '⚠ перерасход', 'over');
   } else if (todaySum === 0 && ySum === 0) {
     setTrendBadge(badge, '—', 'muted');
   } else if (ySum === 0) {
@@ -5312,7 +5314,7 @@ function renderTodayCompare() {
     else setTrendBadge(badge, '= вчера', 'muted');
   }
 
-  hint.innerHTML = buildTodayHint(todaySum, ySum, plan, hasPlan);
+  hint.innerHTML = buildTodayHint(todaySum, ySum, hasPlan ? aToday : null);
 }
 
 function renderRecentTransactions() {

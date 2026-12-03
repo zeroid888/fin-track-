@@ -273,8 +273,34 @@ test('getDisciplineSnapshot: сверх нормы к сегодня и стри
   const d = c.getDisciplineSnapshot();
   assert.strictEqual(d.hasFree, true);
   assert.strictEqual(d.surplusToDate, (55000 / 28) * 15 - 7000);
-  // вчера..11-е в норме (≈1964 ₽/день), 10-е = 7000 рвёт стрик
-  assert.strictEqual(d.streak, 4);
+  // 10-е = 7000 при норме ≈1964, но копилка 9 дней (≈17.7k) покрывает: серия 1..14 не рвётся
+  assert.strictEqual(d.streak, 14);
+});
+
+test('dayAllowance: копилка = норма × прошлые дни − потрачено, сегодня = норма + копилка', () => {
+  const c = makeCtx('2026-02-15', budgetState());
+  const norm = 55000 / 28;
+  const a = c.dayAllowance('2026-02-15');
+  assert.strictEqual(a.norm, norm);
+  assert.strictEqual(a.carry, norm * 14 - 7000);
+  assert.strictEqual(a.available, norm + norm * 14 - 7000);
+  assert.strictEqual(a.available, c.getDisciplineSnapshot().surplusToDate);
+  assert.strictEqual(a.spent, 0);
+  // в день крупной покупки копилка ушла в трату, остаток считается от доступного
+  const big = c.dayAllowance('2026-02-10');
+  assert.strictEqual(big.carry, norm * 9);
+  assert.strictEqual(big.left, norm * 10 - 7000);
+});
+
+test('dayAllowance: учёт начат в середине месяца — копилка с первой транзакции, перерасход уводит в минус', () => {
+  const s = budgetState();
+  s.transactions = [{ date: '2026-02-10', type: 'expense', amount: 7000, cat: '🍔 Еда' }];
+  const c = makeCtx('2026-02-12', s);
+  const norm = 55000 / 28;
+  const a = c.dayAllowance('2026-02-12');
+  assert.strictEqual(a.carry, norm * 2 - 7000);
+  assert.ok(a.available < norm);
+  assert.strictEqual(c.dayAllowance('2026-01-31').carry, 0);
 });
 
 test('importDedupKeys: полный и смягчённый ключ', () => {

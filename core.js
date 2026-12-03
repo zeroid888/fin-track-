@@ -368,6 +368,26 @@ function getSpendingPicture() {
     daysLeft, dim
   };
 }
+// Копилка дня: неистраченная норма прошлых дней месяца переносится на следующие.
+// Считаем с 1-го числа или с первой транзакции, если учёт начат позже (иначе «копилка» из воздуха).
+// Другой месяц → без копилки: норма считается по текущему месяцу.
+function dayAllowance(dateIso) {
+  const norm = dailyNorm();
+  const tx = (state.transactions || []).filter(t => /^\d{4}-\d{2}-\d{2}$/.test(t.date || ''));
+  const spentOn = d => tx.filter(t => t.date === d && isDailySpendTx(t)).reduce((s, t) => s + (t.amount || 0), 0);
+  const spent = spentOn(dateIso);
+  let carry = 0;
+  if (dateIso.slice(0, 7) === currentMonthKey()) {
+    const firstTx = tx.length ? tx.reduce((a, t) => (t.date < a ? t.date : a), tx[0].date) : dateIso;
+    const start = firstTx > dateIso.slice(0, 8) + '01' ? firstTx : dateIso.slice(0, 8) + '01';
+    const days = Math.max(0, Number(dateIso.slice(8)) - Number(start.slice(8)));
+    const spentBefore = tx.filter(t => t.date >= start && t.date < dateIso && isDailySpendTx(t))
+      .reduce((s, t) => s + (t.amount || 0), 0);
+    carry = norm * days - spentBefore;
+  }
+  const available = norm + carry;
+  return { norm, carry, available, spent, left: available - spent };
+}
 function dailyNorm() { return getSpendingPicture().dailyNorm; }
 function dailyRemaining() { return getSpendingPicture().dailyRemaining; }
 // Накопительный эффект дисциплины: стрик дней в норме + сколько отложено сверх нормы + прогноз к концу месяца.
@@ -379,7 +399,8 @@ function getDisciplineSnapshot() {
   const surplusToDate = dailyNorm * daysPassed - pic.spentThisMonth;
   // Прогноз к концу месяца от текущего темпа (avgFact). Минус = переберёшь свободный бюджет.
   const projEndSurplus = pic.remainingFree - pic.avgFact * pic.daysLeft;
-  // Стрик завершённых дней (со вчера назад, в пределах текущего месяца), где импульсные траты дня ≤ нормы.
+  // Стрик завершённых дней (со вчера назад, в пределах месяца), где траты дня ≤ доступного с копилкой:
+  // крупная покупка из накопленного не рвёт серию, уход копилки в минус — рвёт.
   let streak = 0;
   if (dailyNorm > 0) {
     // Не накручиваем стрик пустыми днями ДО первой записи учёта (иначе «начал вести 10-го» → ложные 9 дней).
@@ -389,10 +410,7 @@ function getDisciplineSnapshot() {
       const d = ymdFromDaysAgo(back);
       if (d.slice(0, 7) !== currentMonthKey()) break; // норма считается по этому месяцу
       if (firstTx && d < firstTx) break; // до первой транзакции данных нет — стрик не продлеваем
-      const daySpend = (state.transactions || [])
-        .filter(t => t.date === d && isDailySpendTx(t))
-        .reduce((s, t) => s + (t.amount || 0), 0);
-      if (daySpend <= dailyNorm) streak++; else break;
+      if (dayAllowance(d).left >= 0) streak++; else break;
     }
   }
   return { hasFree: pic.monthlyFree > 0, dailyNorm, surplusToDate, projEndSurplus, streak };
