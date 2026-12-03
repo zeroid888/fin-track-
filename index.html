@@ -2580,9 +2580,14 @@ input[type=range]::-moz-range-thumb {
     <div id="backup-last-line" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
     <div class="form-group" style="margin-top:14px">
       <label>Восстановить из файла</label>
-      <input type="file" id="import-data-file" accept=".json">
+      <input type="file" id="import-data-file" accept=".json,application/json,text/plain,.txt">
     </div>
     <button class="btn btn-ghost" onclick="importData()">📥 Восстановить</button>
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer;font-size:13px">Нет файла? Вставить бэкап текстом</summary>
+      <textarea id="import-data-text" rows="5" placeholder="Вставь сюда текст бэкапа целиком — начинается с {" style="width:100%;margin-top:8px;font-size:12px"></textarea>
+      <button class="btn btn-ghost" style="margin-top:8px" onclick="importDataFromText()">📥 Восстановить из текста</button>
+    </details>
     <div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.5">
       Совет: делай бэкап раз в неделю. На iPhone файл можно сохранить в «Файлы» или отправить себе на почту.
     </div>
@@ -8733,49 +8738,58 @@ function importData() {
     if (!f) { alert('Выбери файл бэкапа (.json)'); return; }
     if (!confirm('Восстановление заменит все текущие данные. Продолжить?')) return;
     const reader = new FileReader();
-    reader.onload = function(e) {
-      try {
-        const parsed = JSON.parse(e.target.result);
-        const loaded = parsed.state || parsed; // поддерживаем и прямой state, и обёртку {version, state}
-        if (!loaded || typeof loaded !== 'object') throw new Error('Файл не похож на бэкап');
-        // AUDIT P0-10 [FIXED 2026-05-14] | Валидация типов структуры, отказ со списком проблем.
-        const expectedArrays = ['incomes', 'expenses', 'transactions', 'credits', 'goals', 'habits', 'balances'];
-        const issues = [];
-        expectedArrays.forEach(k => {
-          if (loaded[k] !== undefined && !Array.isArray(loaded[k])) issues.push(`${k}: ожидался массив, получено ${typeof loaded[k]}`);
-        });
-        if (loaded.rates !== undefined && (typeof loaded.rates !== 'object' || loaded.rates === null)) {
-          issues.push(`rates: ожидался объект, получено ${typeof loaded.rates}`);
-        }
-        if (issues.length > 0) {
-          alert('⚠️ Бэкап выглядит битым, импорт отменён:\n\n' + issues.join('\n') + '\n\nДанные остались как были.');
-          fileEl.value = '';
-          return;
-        }
-        // Дата бэкапа на этом устройстве не должна теряться из-за битого поля в файле
-        const prevExportAt = normalizeLastExportAt(state.lastExportAt);
-        // Сохраняем в localStorage и перезагружаем через load() — чтобы отработала миграция
-        localStorage.setItem('myfinance_v2', JSON.stringify(loaded));
-        // Сбрасываем state в дефолты со ВСЕМИ полями и заново загружаем
-        state = {
-          incomes: [], expenses: [], transactions: [], credits: [],
-          goals: [], habits: [], balances: [], rates: { USD: 75, USDT: 75 }, lastImport: null, userRules: [], lastExportAt: null
-        };
-        load();
-        if (prevExportAt && (!state.lastExportAt || new Date(prevExportAt) > new Date(state.lastExportAt))) { state.lastExportAt = prevExportAt; save(); }
-        renderAll();
-        alert(`Данные восстановлены! Доходов: ${state.incomes.length}, расходов: ${state.expenses.length}, транзакций: ${state.transactions.length}, балансов: ${state.balances.length}`);
-        fileEl.value = '';
-      } catch (err) {
-        console.error(err);
-        alert('Не удалось распарсить бэкап: ' + err.message);
-      }
-    };
+    reader.onload = function(e) { applyBackupText(e.target.result, () => { fileEl.value = ''; }); };
     reader.onerror = () => alert('Ошибка чтения файла');
     reader.readAsText(f);
   } catch (e) {
     console.error(e);
     alert('Ошибка: ' + e.message);
+  }
+}
+function importDataFromText() {
+  const el = document.getElementById('import-data-text');
+  const txt = (el && el.value || '').trim();
+  if (!txt) { alert('Вставь текст бэкапа.'); return; }
+  if (!confirm('Восстановление заменит все текущие данные. Продолжить?')) return;
+  applyBackupText(txt, () => { el.value = ''; });
+}
+// Общая часть восстановления из файла и из текста: валидация, запись, load() с миграциями.
+function applyBackupText(text, onDone) {
+  try {
+    const parsed = JSON.parse(text);
+    const loaded = parsed.state || parsed; // поддерживаем и прямой state, и обёртку {version, state}
+    if (!loaded || typeof loaded !== 'object') throw new Error('Файл не похож на бэкап');
+    // AUDIT P0-10 [FIXED 2026-05-14] | Валидация типов структуры, отказ со списком проблем.
+    const expectedArrays = ['incomes', 'expenses', 'transactions', 'credits', 'goals', 'habits', 'balances'];
+    const issues = [];
+    expectedArrays.forEach(k => {
+      if (loaded[k] !== undefined && !Array.isArray(loaded[k])) issues.push(`${k}: ожидался массив, получено ${typeof loaded[k]}`);
+    });
+    if (loaded.rates !== undefined && (typeof loaded.rates !== 'object' || loaded.rates === null)) {
+      issues.push(`rates: ожидался объект, получено ${typeof loaded.rates}`);
+    }
+    if (issues.length > 0) {
+      alert('⚠️ Бэкап выглядит битым, импорт отменён:\n\n' + issues.join('\n') + '\n\nДанные остались как были.');
+      onDone();
+      return;
+    }
+    // Дата бэкапа на этом устройстве не должна теряться из-за битого поля в файле
+    const prevExportAt = normalizeLastExportAt(state.lastExportAt);
+    // Сохраняем в localStorage и перезагружаем через load() — чтобы отработала миграция
+    localStorage.setItem('myfinance_v2', JSON.stringify(loaded));
+    // Сбрасываем state в дефолты со ВСЕМИ полями и заново загружаем
+    state = {
+      incomes: [], expenses: [], transactions: [], credits: [],
+      goals: [], habits: [], balances: [], rates: { USD: 75, USDT: 75 }, lastImport: null, userRules: [], lastExportAt: null
+    };
+    load();
+    if (prevExportAt && (!state.lastExportAt || new Date(prevExportAt) > new Date(state.lastExportAt))) { state.lastExportAt = prevExportAt; save(); }
+    renderAll();
+    alert(`Данные восстановлены! Доходов: ${state.incomes.length}, расходов: ${state.expenses.length}, кредитов: ${state.credits.length}, балансов: ${state.balances.length}`);
+    onDone();
+  } catch (err) {
+    console.error(err);
+    alert('Не удалось распарсить бэкап: ' + err.message);
   }
 }
 
