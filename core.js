@@ -234,6 +234,54 @@ function applyCreditPayment(cr, payment) {
   cr.paidTotal = Math.round(((cr.paidTotal || 0) + payment) * 100) / 100;
   return principalPaid;
 }
+// План погашения: помесячно начисляет проценты, платит минимумы, остаток бюджета — в самый дорогой долг.
+// debts: [{id, name, balance, rate (%/год), extraRate (%/мес, напр. страховка), minPayment, graceUntil ('YYYY-MM'|null)}]
+// Долг в льготном периоде: 0% и без платежей до месяца graceUntil, в этот месяц гасится целиком (иначе % задним числом).
+// budget: число или функция (monthKey, sumOfMinimums) → сумма на долги в этом месяце.
+function simulateDebtPayoff(debts, budget, startMonth, maxMonths) {
+  const ds = debts.filter(d => d.balance > 0).map(d => Object.assign({ interest: 0, paidOff: null }, d));
+  const addMonth = (k, n) => { const [y, m] = k.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  const rows = [];
+  let totalInterest = 0, shortfall = 0;
+  const limit = maxMonths || 600;
+  for (let i = 0; i < limit && ds.some(d => d.balance > 0.5); i++) {
+    const mk = addMonth(startMonth, i);
+    const inGrace = d => d.graceUntil && mk < d.graceUntil;
+    ds.forEach(d => {
+      if (d.balance <= 0 || inGrace(d) || (d.graceUntil && mk === d.graceUntil)) return;
+      const r = (d.rate || 0) / 1200 + (d.extraRate || 0) / 100;
+      const it = d.balance * r; d.balance += it; d.interest += it; totalInterest += it;
+    });
+    const due = d => d.balance <= 0 || inGrace(d) ? 0 : (d.graceUntil && mk === d.graceUntil ? d.balance : Math.min(d.balance, d.minPayment || 0));
+    const mins = ds.reduce((s, d) => s + due(d), 0);
+    let cash = typeof budget === 'function' ? budget(mk, mins) : budget;
+    const paid = {};
+    const pay = (d, amt) => { const p = Math.min(d.balance, amt, cash); if (p <= 0) return; d.balance -= p; cash -= p; paid[d.id] = (paid[d.id] || 0) + p; };
+    ds.forEach(d => pay(d, due(d)));
+    if (cash < 0.5 && mins - Object.values(paid).reduce((s, v) => s + v, 0) > 0.5) shortfall++;
+    // Ставки в пределах 1% годовых считаем равными: кредитку вперёд — после нуля снова работает льготный период.
+    const cost = d => (d.rate || 0) + (d.extraRate || 0) * 12;
+    const order = ds.filter(d => d.balance > 0 && !inGrace(d))
+      .sort((a, b) => Math.abs(cost(a) - cost(b)) < 1 ? (b.kind === 'revolving') - (a.kind === 'revolving') : cost(b) - cost(a));
+    order.forEach(d => pay(d, d.balance));
+    ds.filter(d => d.balance > 0 && inGrace(d)).forEach(d => pay(d, d.balance));
+    ds.forEach(d => { if (d.balance <= 0.5 && !d.paidOff) { d.balance = 0; d.paidOff = mk; } });
+    rows.push({ month: mk, paid, left: ds.map(d => ({ id: d.id, balance: d.balance })), unspent: cash });
+  }
+  const doneMonth = ds.every(d => d.balance <= 0.5) ? rows[rows.length - 1]?.month || startMonth : null;
+  return { rows, doneMonth, totalInterest, shortfallMonths: shortfall, debts: ds.map(d => ({ id: d.id, name: d.name, paidOff: d.paidOff, interest: d.interest })) };
+}
+// Тот же расчёт, но только минимальные платежи — «как будет по графику».
+function simulateMinimumOnly(debts, startMonth) {
+  return simulateDebtPayoff(debts.map(d => Object.assign({}, d, { graceUntil: null })), (mk, mins) => mins, startMonth, 600);
+}
+// Долги для плана из state.credits: кредиты и кредитки с остатком, без пауз.
+function debtsFromCredits() {
+  return activeCredits().filter(c => (c.total || 0) > 0).map(c => ({
+    id: c.id, name: c.name, balance: c.total, rate: c.rate || 0, extraRate: c.extraRate || 0,
+    minPayment: creditMonthlyEq(c), graceUntil: c.graceUntil || null, kind: c.kind || 'mandatory'
+  }));
+}
 function totalIncome() { return state.incomes.reduce((s, i) => s + monthlyIncome(i), 0); }
 function totalExpenses() { return state.expenses.reduce((s, e) => s + e.amount, 0); }
 // Активные (не на паузе) кредиты — именно они попадают в план
@@ -276,7 +324,13 @@ function totalHabitsDaily() {
 function totalHabitsMonthly() {
   return (state.habits || []).reduce((s, h) => s + habitMonthlyCost(h), 0);
 }
-function totalPlannedCommitments() { return totalExpenses() + totalCredits() + totalGoalsMonthly() + totalHabitsMonthly(); }
+// Досрочная часть плана погашения: бюджет на долги сверх минимальных платежей (с месяца старта плана).
+function debtPlanExtraMonthly() {
+  const p = normalizeDebtPlan(state.debtPlan);
+  if (!p.monthlyBudget || (p.startMonth && currentMonthKey() < p.startMonth)) return 0;
+  return Math.max(0, p.monthlyBudget - totalCredits());
+}
+function totalPlannedCommitments() { return totalExpenses() + totalCredits() + debtPlanExtraMonthly() + totalGoalsMonthly() + totalHabitsMonthly(); }
 // «Свободный» месячный остаток с учётом зарезервированных доходов (BitZone → квартира и т.п.)
 // AUDIT P0-6 [FIXED 2026-06-01] | free = доход минус все обязательства, без earmark-прогона (он терял излишек).
 function free() { return totalIncome() - totalPlannedCommitments(); }
@@ -538,6 +592,21 @@ function importDedupKeys(date, name, amount, type) {
   const tp = type || 'expense';
   const nm = String(name || '').trim().toLowerCase();
   return { full: `${date}|${nm}|${amt}|${tp}`, smart: `${date}|${amt}|${tp}` };
+}
+
+// ===== План погашения =====
+// debtPlan: { monthlyBudget ₽ на все долги в месяц (вместе с минимумами), startMonth 'YYYY-MM' — до него только минимумы }.
+function normalizeDebtPlan(v) {
+  const o = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  const b = Number(o.monthlyBudget);
+  return {
+    monthlyBudget: isFinite(b) && b > 0 ? Math.round(b) : 0,
+    startMonth: typeof o.startMonth === 'string' && /^\d{4}-\d{2}$/.test(o.startMonth) ? o.startMonth : null,
+  };
+}
+function debtPlanBudgetFn(plan) {
+  const p = normalizeDebtPlan(plan);
+  return (mk, mins) => (p.startMonth && mk < p.startMonth) || !p.monthlyBudget ? mins : Math.max(mins, p.monthlyBudget);
 }
 
 // ===== Бэкап =====

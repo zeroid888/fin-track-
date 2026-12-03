@@ -2067,6 +2067,8 @@ button:focus, a:focus { outline: none; }
 <div id="page-credits" class="page">
   <div class="section-title">Кредиты и долги</div>
 
+  <div class="card" id="debt-plan-card"></div>
+
   <div class="card">
     <div class="card-title">Добавить кредит / долг</div>
     <div class="form-group">
@@ -2559,7 +2561,8 @@ let state = {
   avgCheckTarget: null, // ₽/день — целевой средний чек на жизнь (ориентир); null = считать из истории транзакций
   monthlyReviews: {}, // итоги закрытых месяцев: 'YYYY-MM' → замороженный объект разбора (computeMonthlyReview)
   lastReviewSeen: null, // 'YYYY-MM' — последний месяц, для которого показана авто-модалка итога (защита от повтора)
-  lastExportAt: null // ISO-время последнего успешного exportData(); null = бэкапа не было
+  lastExportAt: null, // ISO-время последнего успешного exportData(); null = бэкапа не было
+  debtPlan: { monthlyBudget: 0, startMonth: null } // ₽ в месяц на все долги и месяц старта плана (до него — минимумы)
 };
 
 // AUDIT P0-5 [FIXED 2026-05-14] | try/catch, алерт на QuotaExceededError, блок через __SAVE_BLOCKED__ (P0-7).
@@ -2588,7 +2591,7 @@ function load() {
       const parsed = JSON.parse(d);
       // 1. Берём всё, что было сохранено, поверх дефолтов
       // AUDIT P0-8 [FIXED 2026-05-14] | Whitelist ключей: новое поле state добавлять сюда, иначе оно выкидывается.
-      const ALLOWED_KEYS = ['incomes', 'expenses', 'transactions', 'credits', 'goals', 'habits', 'balances', 'rates', 'lastImport', 'userRules', 'avgCheckTarget', 'monthlyReviews', 'lastReviewSeen', 'lastExportAt'];
+      const ALLOWED_KEYS = ['incomes', 'expenses', 'transactions', 'credits', 'goals', 'habits', 'balances', 'rates', 'lastImport', 'userRules', 'avgCheckTarget', 'monthlyReviews', 'lastReviewSeen', 'lastExportAt', 'debtPlan'];
       ALLOWED_KEYS.forEach(k => {
         if (parsed[k] !== undefined) state[k] = parsed[k];
       });
@@ -2618,6 +2621,7 @@ function load() {
       if (!state.monthlyReviews || typeof state.monthlyReviews !== 'object' || Array.isArray(state.monthlyReviews)) state.monthlyReviews = {};
       if (typeof state.lastReviewSeen !== 'string' || !/^\d{4}-\d{2}$/.test(state.lastReviewSeen)) state.lastReviewSeen = null;
       state.lastExportAt = normalizeLastExportAt(state.lastExportAt);
+      state.debtPlan = normalizeDebtPlan(state.debtPlan);
 
       // 3. Добавляем новые поля старым записям (backward-compat)
       state.incomes.forEach(i => {
@@ -2659,6 +2663,8 @@ function load() {
         if (!Array.isArray(c.skippedMonths)) c.skippedMonths = [];
         // Тип кредита: 'mandatory' (обычный с %, надо гасить) или 'revolving' (кредитка — можно паузить)
         if (c.kind !== 'mandatory' && c.kind !== 'revolving') c.kind = 'mandatory';
+        if (typeof c.graceUntil !== 'string' || !/^\d{4}-\d{2}$/.test(c.graceUntil)) c.graceUntil = null;
+        if (typeof c.extraRate !== 'number' || !isFinite(c.extraRate) || c.extraRate < 0) c.extraRate = 0;
         // Глобальная пауза — не попадает в план, не генерирует pending-события
         if (typeof c.paused !== 'boolean') c.paused = false;
         // P0-4: principal — изначальная сумма долга (для прогресса "выплачено/осталось")
@@ -5418,6 +5424,7 @@ function fillSpendingFormula(pic, formula) {
     `<div class="df-row"><span>Доход / мес</span><strong>${fmt(inc)}</strong></div>`,
     exp > 0 ? `<div class="df-row"><span>− Обязательные</span><span>${fmt(exp)}</span></div>` : '',
     cr > 0 ? `<div class="df-row"><span>− Кредиты</span><span>${fmt(cr)}</span></div>` : '',
+    debtPlanExtraMonthly() > 0 ? `<div class="df-row"><span>− Досрочно на долги (план)</span><span>${fmt(debtPlanExtraMonthly())}</span></div>` : '',
     goals > 0 ? `<div class="df-row"><span>− Цели</span><span>${fmt(goals)}</span></div>` : '',
     habits > 0 ? `<div class="df-row"><span>− Привычки</span><span>${fmt(habits)}</span></div>` : '',
     `<div class="df-row total"><span>${pic.monthlyFree < 0 ? 'Дефицит' : 'Свободно на жизнь / мес'}</span><strong style="color:${pic.monthlyFree < 0 ? 'var(--accent2)' : 'var(--good)'}">${pic.monthlyFree < 0 ? '−' + fmt(-pic.monthlyFree) : fmt(pic.monthlyFree)}</strong></div>`,
@@ -6716,7 +6723,114 @@ function toggleExpenseBad(id) {
 }
 
 // ===== RENDER CREDITS =====
+const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+function fmtMonthKey(mk) { if (!mk) return '—'; const [y, m] = mk.split('-'); return `${MONTHS_SHORT[Number(m) - 1]} ${y}`; }
+
+// Блок «План погашения» на странице кредитов: стратегия «дорогие первыми», льготные — к дедлайну.
+function renderDebtPlan() {
+  const box = document.getElementById('debt-plan-card');
+  if (!box) return;
+  const debts = debtsFromCredits();
+  if (!debts.length) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const plan = normalizeDebtPlan(state.debtPlan);
+  const start = currentMonthKey();
+  const r = simulateDebtPayoff(debts, debtPlanBudgetFn(plan), start, 600);
+  const base = simulateMinimumOnly(debts, start);
+  const total = debts.reduce((s, d) => s + d.balance, 0);
+  const mins = debts.reduce((s, d) => s + d.minPayment, 0);
+  const saving = base.totalInterest - r.totalInterest;
+  const byId = Object.fromEntries(r.debts.map(d => [d.id, d]));
+  const cost = d => (d.rate || 0) + (d.extraRate || 0) * 12;
+  const ordered = [...debts].sort((a, b) => (byId[a.id].paidOff || '9999') < (byId[b.id].paidOff || '9999') ? -1 : 1);
+
+  const budget = plan.monthlyBudget;
+  const incomes = state.incomes.filter(i => Array.isArray(i.payDays) && i.payDays.length);
+  const incTotal = incomes.reduce((s, i) => s + monthlyIncome(i), 0);
+  const payRows = budget > 0 && incTotal > 0 ? incomes.flatMap(i => i.payDays.map(day => ({
+    day, name: i.name, amt: budget * (monthlyIncome(i) / i.payDays.length) / incTotal
+  }))).sort((a, b) => a.day - b.day) : [];
+
+  const debtRows = ordered.map((d, idx) => {
+    const res = byId[d.id];
+    const tags = [];
+    if (d.graceUntil) tags.push(`льгота до ${fmtMonthKey(d.graceUntil)} — погасить целиком`);
+    if (d.extraRate > 0) tags.push(`страховка ${d.extraRate}%/мес — отключи`);
+    return `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border-soft)">
+      <div style="font-weight:700;color:var(--muted);min-width:18px">${idx + 1}</div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(d.name)}</strong><span>${fmt(d.balance)}</span></div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">${d.graceUntil ? '0% в льготный период' : `${cost(d).toFixed(1)}% годовых`} · мин. ${fmt(d.minPayment)} · закрыт к <strong style="color:var(--text)">${fmtMonthKey(res.paidOff)}</strong></div>
+        ${tags.length ? `<div style="font-size:12px;color:var(--accent2);margin-top:2px">${tags.join(' · ')}</div>` : ''}
+        <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+          <button class="tab" style="padding:3px 9px;font-size:11px" onclick="setCreditGrace('${esc(d.id)}')">Льготный период</button>
+          <button class="tab" style="padding:3px 9px;font-size:11px" onclick="setCreditExtraRate('${esc(d.id)}')">Страховка/комиссия</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const table = r.rows.map(row => {
+    const sum = Object.values(row.paid).reduce((s, v) => s + v, 0);
+    const left = row.left.reduce((s, l) => s + l.balance, 0);
+    return `<tr><td>${fmtMonthKey(row.month)}</td><td style="text-align:right">${fmt(sum)}</td><td style="text-align:right">${fmt(left)}</td></tr>`;
+  }).join('');
+
+  box.innerHTML = `
+    <div class="card-title">План погашения</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px">
+      <div><div style="font-size:11px;color:var(--muted)">Всего долгов</div><div style="font-size:20px;font-weight:700">${fmt(total)}</div></div>
+      <div><div style="font-size:11px;color:var(--muted)">Всё закрыто к</div><div style="font-size:20px;font-weight:700;color:${r.doneMonth ? 'var(--good)' : 'var(--accent2)'}">${r.doneMonth ? fmtMonthKey(r.doneMonth) : 'не закрывается'}</div></div>
+      <div><div style="font-size:11px;color:var(--muted)">Проценты по плану</div><div style="font-size:20px;font-weight:700">${fmt(r.totalInterest)}</div></div>
+      <div><div style="font-size:11px;color:var(--muted)">Экономия vs минимумы</div><div style="font-size:20px;font-weight:700;color:var(--good)">${saving > 0 ? fmt(saving) : '—'}</div></div>
+    </div>
+    <div class="form-group">
+      <label>На все долги в месяц (с минимумами): <strong id="dp-budget-val">${budget > 0 ? fmt(budget) : 'не задано — только минимумы'}</strong></label>
+      <input type="range" min="0" max="400000" step="10000" value="${budget}" oninput="document.getElementById('dp-budget-val').textContent = this.value > 0 ? fmt(+this.value) : 'не задано — только минимумы'" onchange="setDebtPlanBudget(this.value)" style="width:100%">
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">Минимальные платежи сейчас: ${fmt(mins)}/мес. Начать план с месяца:
+        <input type="month" value="${plan.startMonth || ''}" onchange="setDebtPlanStart(this.value)" style="width:auto;padding:4px 6px;font-size:12px"></div>
+    </div>
+    ${r.shortfallMonths ? `<div style="font-size:13px;color:var(--accent2);margin-bottom:10px">⚠ Бюджета не хватает на минимальные платежи в ${r.shortfallMonths} мес. Это просрочка и штрафы.</div>` : ''}
+    ${payRows.length ? `<div style="font-size:12px;color:var(--muted);margin-bottom:4px">В день зарплаты — сразу на долги, до любых трат:</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${payRows.map(p => `<div style="padding:6px 10px;border:1px solid var(--border);border-radius:10px;font-size:13px"><strong>${p.day}-го</strong> ${fmt(p.amt)} <span style="color:var(--muted)">· ${esc(p.name)}</span></div>`).join('')}</div>` : ''}
+    <div style="font-size:12px;color:var(--muted)">Порядок погашения</div>
+    ${debtRows}
+    <div style="font-size:12px;color:var(--accent2);margin:10px 0">С кредитки на дебетовую не переводить: на переводы льготный период не действует, проценты с первого дня плюс комиссия. Досрочно по кредиту — «уменьшить срок».</div>
+    <details><summary style="cursor:pointer;font-size:13px">Помесячный график (${r.rows.length} мес)</summary>
+      <table style="width:100%;font-size:12px;margin-top:8px;border-collapse:collapse"><thead><tr style="color:var(--muted)"><td>Месяц</td><td style="text-align:right">Платёж</td><td style="text-align:right">Осталось долга</td></tr></thead><tbody>${table}</tbody></table>
+    </details>`;
+}
+function setDebtPlanBudget(v) {
+  state.debtPlan = normalizeDebtPlan(Object.assign({}, state.debtPlan, { monthlyBudget: Number(v) }));
+  save(); renderDebtPlan();
+}
+function setDebtPlanStart(v) {
+  state.debtPlan = normalizeDebtPlan(Object.assign({}, state.debtPlan, { startMonth: v || null }));
+  save(); renderDebtPlan();
+}
+function setCreditGrace(id) {
+  const c = state.credits.find(x => x.id === id);
+  if (!c) return;
+  const v = prompt(`До какого месяца льготный период «${c.name}»? Формат ГГГГ-ММ (месяц, в котором надо погасить всё). Пусто — убрать.`, c.graceUntil || '');
+  if (v === null) return;
+  const s = v.trim();
+  if (s && !/^\d{4}-\d{2}$/.test(s)) { alert('Нужен формат ГГГГ-ММ, например 2027-01.'); return; }
+  c.graceUntil = s || null;
+  save(); renderCredits();
+}
+function setCreditExtraRate(id) {
+  const c = state.credits.find(x => x.id === id);
+  if (!c) return;
+  const v = prompt(`Страховка/комиссия по «${c.name}», % от долга в месяц (0 — нет):`, String(c.extraRate || 0));
+  if (v === null) return;
+  const n = parseAmount(v);
+  if (!isFinite(n) || n < 0) { alert('Некорректное число.'); return; }
+  c.extraRate = n;
+  save(); renderCredits();
+}
+
 function renderCredits() {
+  renderDebtPlan();
   const list = document.getElementById('credit-list');
   if (state.credits.length === 0) {
     list.innerHTML = '<div class="empty-state"><div class="empty-icon">🏦</div>Нет кредитов</div>';

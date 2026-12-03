@@ -351,3 +351,50 @@ test('hasUserData: пустая установка vs есть данные', ()
   assert.strictEqual(c.hasUserData({ transactions: [{ id: 1 }] }), true);
   assert.strictEqual(c.hasUserData({ balances: [] , rates: {} }), false);
 });
+
+const DEBTS = () => [
+  { id: 'loan', name: 'Кредит', balance: 1098937, rate: 36.5, minPayment: 42280 },
+  { id: 'c1', name: 'Кредитка 1', balance: 510000, rate: 36, minPayment: 40800, kind: 'revolving' },
+  { id: 'c2', name: 'Кредитка 2', balance: 60000, rate: 36, minPayment: 3000, graceUntil: '2027-01', kind: 'revolving' },
+];
+
+test('simulateDebtPayoff: декабрь минимумы, с января 200k — всё закрыто к 2027-10, кредитки раньше кредита', () => {
+  const c = makeCtx('2026-12-04');
+  const r = c.simulateDebtPayoff(DEBTS(), (mk, mins) => (mk === '2026-12' ? mins : 200000), '2026-12');
+  assert.strictEqual(r.doneMonth, '2027-10');
+  const by = Object.fromEntries(plain(r.debts).map(d => [d.id, d]));
+  assert.strictEqual(by.c2.paidOff, '2027-01');
+  assert.strictEqual(by.c2.interest, 0);
+  assert.ok(by.c1.paidOff < by.loan.paidOff);
+  assert.strictEqual(r.shortfallMonths, 0);
+  const base = c.simulateMinimumOnly(DEBTS(), '2026-12');
+  assert.ok(base.totalInterest > r.totalInterest * 3);
+});
+
+test('simulateDebtPayoff: льготный долг без платежей и процентов до дедлайна, в дедлайн гасится целиком', () => {
+  const c = makeCtx('2026-12-04');
+  const r = c.simulateDebtPayoff([{ id: 'g', balance: 60000, rate: 36, minPayment: 3000, graceUntil: '2027-02' }], 100000, '2026-12');
+  const rows = plain(r.rows);
+  assert.strictEqual(rows[0].left[0].balance, 0);
+  assert.strictEqual(r.totalInterest, 0);
+  const late = c.simulateDebtPayoff([{ id: 'g', balance: 60000, rate: 36, minPayment: 0, graceUntil: '2027-02' }], () => 0, '2026-12', 3);
+  assert.strictEqual(plain(late.rows)[2].month, '2027-02');
+  assert.strictEqual(late.shortfallMonths, 1);
+});
+
+test('simulateDebtPayoff: бюджет меньше минимумов — фиксирует нехватку', () => {
+  const c = makeCtx('2026-12-04');
+  const r = c.simulateDebtPayoff(DEBTS(), 50000, '2026-12', 2);
+  assert.strictEqual(r.shortfallMonths, 2);
+  assert.strictEqual(r.doneMonth, null);
+});
+
+test('debtPlan: досрочная часть сверх минимумов вычитается из свободного с месяца старта', () => {
+  const s = budgetState();
+  s.debtPlan = { monthlyBudget: 25000, startMonth: '2026-03' };
+  assert.strictEqual(makeCtx('2026-02-15', s).free(), 55000);
+  const c = makeCtx('2026-03-10', s);
+  assert.strictEqual(c.debtPlanExtraMonthly(), 15000);
+  assert.strictEqual(c.free(), 40000);
+  assert.deepStrictEqual(plain(c.normalizeDebtPlan({ monthlyBudget: -5, startMonth: 'x' })), { monthlyBudget: 0, startMonth: null });
+});
