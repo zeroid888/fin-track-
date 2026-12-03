@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Финансы">
-<meta name="theme-color" content="#0d0f14">
+<meta name="theme-color" content="#ebe4d3">
 <meta name="format-detection" content="telephone=no">
 
 <!-- Иконка приложения — отображается при «На экран Домой» -->
@@ -877,7 +877,7 @@ select option { background: var(--surface); color: var(--text); }
   margin-bottom: 4px;
 }
 .hmetric-tone-good { color: var(--good); font-weight: 600; }
-.hmetric-tone-warn { color: #ff9f4f; font-weight: 600; }
+.hmetric-tone-warn { color: #8a6730; font-weight: 600; }
 .hmetric-tone-bad  { color: var(--accent2); font-weight: 600; }
 .hmetric-tip {
   font-size: 11.5px;
@@ -1497,6 +1497,121 @@ button:focus, a:focus { outline: none; }
 .stat-card-txn .big-num { color: var(--accent2); }
 .stat-card-pay .big-num { color: var(--good); font-size: 17px !important; }
 
+/* ============================================================
+   DESIGN PASS 2026-12 — единые бейджи, слайдер, тач-зоны, план погашения
+   ============================================================ */
+:root { --warn: #8a6730; }   /* янтарный «внимание» — тот же, что в .badge-orange */
+
+/* Шапка фиксированной высоты: вкладки прилипают вплотную, контент не просвечивает в щель */
+.header { box-sizing: border-box; min-height: calc(env(safe-area-inset-top) + 72px); }
+.nav { top: calc(env(safe-area-inset-top) + 71px); }
+
+/* Тач-зоны ≥ 44px */
+.nav .tab { min-height: 44px; }
+.delete-btn {
+  min-width: 44px; min-height: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+  margin: -6px -10px -6px 2px;
+  flex-shrink: 0;
+}
+
+/* Бейджи: нейтральный + выравнивание рядом с заголовком */
+.badge-neutral { background: var(--surface2); color: var(--muted); border-color: var(--border); }
+.badge-inline { margin-left: 6px; vertical-align: middle; white-space: nowrap; }
+.health-grade.good { background: rgba(90,111,61,0.1); color: var(--good) !important; border-color: rgba(90,111,61,0.25); }
+.health-grade.warn { background: rgba(160,123,58,0.12); color: var(--warn) !important; border-color: rgba(160,123,58,0.25); }
+.health-grade.bad  { background: rgba(184,90,60,0.1); color: var(--accent2) !important; border-color: rgba(184,90,60,0.25); }
+
+/* Остатки неоновой тёмной палитры в inline-стилях JS → тёплая палитра */
+[style*="color:#ff9f4f"], [style*="color: #ff9f4f"] { color: var(--warn) !important; }
+[style*="border-color:#ff9f4f"] { border-color: var(--warn) !important; }
+[style*="color:#ff5a5a"], [style*="color: #ff5a5a"] { color: var(--accent2) !important; }
+[style*="color:#4f9fff"] { color: var(--accent3) !important; }
+[style*="color:#e8ecf4"] { color: var(--text) !important; }
+[style*="background:#141823"] { background: var(--surface2) !important; border: 0.5px solid var(--border-soft); }
+[style*="background:#0f2d1f"]:not([style*="linear-gradient"]) { background: rgba(90,111,61,0.08) !important; }
+
+/* Слайдер: дорожка + круглый бегунок вместо «текстового поля» */
+input[type=range] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 44px;
+  padding: 0; border: none; border-radius: 0;
+  background: transparent; box-shadow: none;
+  cursor: pointer;
+}
+input[type=range]:focus { box-shadow: none; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: var(--border); }
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 26px; height: 26px; margin-top: -11px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 0.5px var(--border), 0 2px 6px rgba(31,27,21,0.18);
+}
+input[type=range]::-moz-range-track { height: 4px; border-radius: 999px; background: var(--border); }
+input[type=range]::-moz-range-thumb {
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--text); border: 3px solid var(--surface);
+  box-shadow: 0 0 0 0.5px var(--border), 0 2px 6px rgba(31,27,21,0.18);
+}
+
+/* ───── ПЛАН ПОГАШЕНИЯ (страница «Кредиты») ───── */
+.dp-hero .num-label { margin-top: 0; margin-bottom: 6px; }
+.dp-saving { font-size: 12.5px; color: var(--good); margin-top: 8px; }
+.dp-saving b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.dp-facts { margin-top: 14px; }
+.dp-budget { margin-top: 18px; }
+.dp-budget-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.dp-budget-head label { margin-bottom: 0; }
+.dp-budget-val { font-size: 17px; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dp-budget-val.unset { font-size: 12.5px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.dp-range-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); margin-top: -6px; font-variant-numeric: tabular-nums; }
+.dp-start { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+.dp-start input[type=month] { width: auto; min-height: 40px; padding: 8px 10px; font-size: 13px; }
+.dp-sub { font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 18px 0 8px; }
+.dp-hint { font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 8px; }
+.dp-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.dp-chip { padding: 7px 11px; border: 0.5px solid var(--border); border-radius: 8px; background: var(--surface2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.dp-chip b { font-weight: 600; }
+.dp-chip span { color: var(--muted); }
+.dp-debt { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 0.5px solid var(--border-soft); }
+.dp-debt-num {
+  width: 24px; height: 24px; border-radius: 7px; flex-shrink: 0;
+  background: var(--surface2); border: 0.5px solid var(--border-soft);
+  display: grid; place-items: center;
+  font-size: 12px; font-weight: 600; color: var(--muted);
+}
+.dp-debt-body { flex: 1; min-width: 0; }
+.dp-debt-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.dp-debt-name { font-size: 13.5px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dp-debt-amt { font-size: 14px; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dp-debt-sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.45; }
+.dp-debt-sub b { color: var(--text); font-weight: 600; }
+.dp-debt-warn { font-size: 12px; color: var(--accent2); margin-top: 3px; line-height: 1.45; }
+.dp-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.dp-action {
+  min-height: 36px; padding: 8px 12px;
+  border-radius: 8px; border: 0.5px solid var(--border);
+  background: var(--surface); color: var(--text);
+  font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.dp-action:active { background: var(--surface3); transform: scale(0.98); }
+.dp-note { margin: 4px 0 12px; border-left-color: var(--warn); }
+.dp-details > summary {
+  cursor: pointer; list-style: none;
+  min-height: 44px; display: flex; align-items: center; justify-content: space-between;
+  font-size: 13px; font-weight: 500;
+  border-top: 0.5px solid var(--border-soft);
+}
+.dp-details > summary::-webkit-details-marker { display: none; }
+.dp-details > summary::after { content: '▾'; color: var(--muted); transition: transform .15s; }
+.dp-details[open] > summary::after { transform: rotate(180deg); }
+.dp-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.dp-table th { font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); text-align: left; padding: 6px 0; }
+.dp-table td { padding: 7px 0; border-top: 0.5px solid var(--border-soft); }
+.dp-table th + th, .dp-table td + td { text-align: right; }
+
 </style>
 </head>
 <body>
@@ -1622,7 +1737,7 @@ button:focus, a:focus { outline: none; }
       <div class="val" id="health-val">—</div>
     </div>
     <div>
-      <div class="health-label">Финансовое здоровье <span class="health-grade" id="health-grade" style="background:var(--surface2);color:var(--muted)">—</span></div>
+      <div class="health-label">Финансовое здоровье <span class="health-grade" id="health-grade">—</span></div>
       <div class="health-sub" id="health-sub">Добавь доходы, расходы и кошельки — и мы посчитаем индекс.</div>
     </div>
   </div>
@@ -1819,7 +1934,7 @@ button:focus, a:focus { outline: none; }
   <div class="card" id="dash-health-metrics-card" style="display:none">
     <div class="card-title">📊 Что подсветило индекс здоровья</div>
     <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:14px">
-      Каждая метрика даёт до 25 баллов. Светофор показывает: <span style="color:var(--accent)">зелёный</span> — норма, <span style="color:#ff9f4f">жёлтый</span> — стоит подтянуть, <span style="color:var(--accent2)">красный</span> — слабое место.
+      Каждая метрика даёт до 25 баллов. Светофор показывает: <span style="color:var(--good)">зелёный</span> — норма, <span style="color:#ff9f4f">жёлтый</span> — стоит подтянуть, <span style="color:var(--accent2)">красный</span> — слабое место.
     </div>
     <div id="dash-health-metrics-list"></div>
   </div>
@@ -6756,15 +6871,15 @@ function renderDebtPlan() {
     const tags = [];
     if (d.graceUntil) tags.push(`льгота до ${fmtMonthKey(d.graceUntil)} — погасить целиком`);
     if (d.extraRate > 0) tags.push(`страховка ${d.extraRate}%/мес — отключи`);
-    return `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border-soft)">
-      <div style="font-weight:700;color:var(--muted);min-width:18px">${idx + 1}</div>
-      <div style="flex:1;min-width:0">
-        <div style="display:flex;justify-content:space-between;gap:8px"><strong>${esc(d.name)}</strong><span>${fmt(d.balance)}</span></div>
-        <div style="font-size:12px;color:var(--muted);margin-top:2px">${d.graceUntil ? '0% в льготный период' : `${cost(d).toFixed(1)}% годовых`} · мин. ${fmt(d.minPayment)} · закрыт к <strong style="color:var(--text)">${fmtMonthKey(res.paidOff)}</strong></div>
-        ${tags.length ? `<div style="font-size:12px;color:var(--accent2);margin-top:2px">${tags.join(' · ')}</div>` : ''}
-        <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
-          <button class="tab" style="padding:3px 9px;font-size:11px" onclick="setCreditGrace('${esc(d.id)}')">Льготный период</button>
-          <button class="tab" style="padding:3px 9px;font-size:11px" onclick="setCreditExtraRate('${esc(d.id)}')">Страховка/комиссия</button>
+    return `<div class="dp-debt">
+      <div class="dp-debt-num">${idx + 1}</div>
+      <div class="dp-debt-body">
+        <div class="dp-debt-head"><span class="dp-debt-name">${esc(d.name)}</span><span class="dp-debt-amt">${fmt(d.balance)}</span></div>
+        <div class="dp-debt-sub">${d.graceUntil ? '0% в льготный период' : `${cost(d).toFixed(1)}% годовых`} · мин. ${fmt(d.minPayment)} · закрыт к <b>${fmtMonthKey(res.paidOff)}</b></div>
+        ${tags.length ? `<div class="dp-debt-warn">${tags.join(' · ')}</div>` : ''}
+        <div class="dp-actions">
+          <button type="button" class="dp-action" onclick="setCreditGrace('${esc(d.id)}')">Льготный период</button>
+          <button type="button" class="dp-action" onclick="setCreditExtraRate('${esc(d.id)}')">Страховка/комиссия</button>
         </div>
       </div>
     </div>`;
@@ -6773,31 +6888,41 @@ function renderDebtPlan() {
   const table = r.rows.map(row => {
     const sum = Object.values(row.paid).reduce((s, v) => s + v, 0);
     const left = row.left.reduce((s, l) => s + l.balance, 0);
-    return `<tr><td>${fmtMonthKey(row.month)}</td><td style="text-align:right">${fmt(sum)}</td><td style="text-align:right">${fmt(left)}</td></tr>`;
+    return `<tr><td>${fmtMonthKey(row.month)}</td><td>${fmt(sum)}</td><td>${fmt(left)}</td></tr>`;
   }).join('');
 
+  const UNSET = 'только минимумы';
   box.innerHTML = `
     <div class="card-title">План погашения</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px">
-      <div><div style="font-size:11px;color:var(--muted)">Всего долгов</div><div style="font-size:20px;font-weight:700">${fmt(total)}</div></div>
-      <div><div style="font-size:11px;color:var(--muted)">Всё закрыто к</div><div style="font-size:20px;font-weight:700;color:${r.doneMonth ? 'var(--good)' : 'var(--accent2)'}">${r.doneMonth ? fmtMonthKey(r.doneMonth) : 'не закрывается'}</div></div>
-      <div><div style="font-size:11px;color:var(--muted)">Проценты по плану</div><div style="font-size:20px;font-weight:700">${fmt(r.totalInterest)}</div></div>
-      <div><div style="font-size:11px;color:var(--muted)">Экономия vs минимумы</div><div style="font-size:20px;font-weight:700;color:var(--good)">${saving > 0 ? fmt(saving) : '—'}</div></div>
+    <div class="dp-hero">
+      <div class="num-label">Всё закрыто к</div>
+      <div class="big-num ${r.doneMonth ? 'green' : 'red'}">${r.doneMonth ? fmtMonthKey(r.doneMonth) : 'не закрывается'}</div>
+      ${saving > 0 ? `<div class="dp-saving">экономия <b>${fmt(saving)}</b> против одних минимумов</div>` : ''}
     </div>
-    <div class="form-group">
-      <label>На все долги в месяц (с минимумами): <strong id="dp-budget-val">${budget > 0 ? fmt(budget) : 'не задано — только минимумы'}</strong></label>
-      <input type="range" min="0" max="400000" step="10000" value="${budget}" oninput="document.getElementById('dp-budget-val').textContent = this.value > 0 ? fmt(+this.value) : 'не задано — только минимумы'" onchange="setDebtPlanBudget(this.value)" style="width:100%">
-      <div style="font-size:12px;color:var(--muted);margin-top:4px">Минимальные платежи сейчас: ${fmt(mins)}/мес. Начать план с месяца:
-        <input type="month" value="${plan.startMonth || ''}" onchange="setDebtPlanStart(this.value)" style="width:auto;padding:4px 6px;font-size:12px"></div>
+    <div class="daily-formula dp-facts">
+      <div class="df-row"><span>Всего долгов</span><strong>${fmt(total)}</strong></div>
+      <div class="df-row"><span>Проценты по плану</span><strong>${fmt(r.totalInterest)}</strong></div>
+      <div class="df-row total"><span>Минимальные платежи сейчас</span><strong>${fmt(mins)}/мес</strong></div>
     </div>
-    ${r.shortfallMonths ? `<div style="font-size:13px;color:var(--accent2);margin-bottom:10px">⚠ Бюджета не хватает на минимальные платежи в ${r.shortfallMonths} мес. Это просрочка и штрафы.</div>` : ''}
-    ${payRows.length ? `<div style="font-size:12px;color:var(--muted);margin-bottom:4px">В день зарплаты — сразу на долги, до любых трат:</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${payRows.map(p => `<div style="padding:6px 10px;border:1px solid var(--border);border-radius:10px;font-size:13px"><strong>${p.day}-го</strong> ${fmt(p.amt)} <span style="color:var(--muted)">· ${esc(p.name)}</span></div>`).join('')}</div>` : ''}
-    <div style="font-size:12px;color:var(--muted)">Порядок погашения</div>
+    <div class="dp-budget">
+      <div class="dp-budget-head">
+        <label for="dp-budget-range">На все долги в месяц</label>
+        <span class="dp-budget-val${budget > 0 ? '' : ' unset'}" id="dp-budget-val">${budget > 0 ? fmt(budget) : UNSET}</span>
+      </div>
+      <input id="dp-budget-range" type="range" min="0" max="400000" step="10000" value="${budget}" oninput="const v = document.getElementById('dp-budget-val'); v.textContent = this.value > 0 ? fmt(+this.value) : '${UNSET}'; v.classList.toggle('unset', !(this.value > 0))" onchange="setDebtPlanBudget(this.value)">
+      <div class="dp-range-scale"><span>0</span><span>включая минимумы</span><span>${fmt(400000)}</span></div>
+      <div class="dp-start"><span>Начать план с месяца</span>
+        <input type="month" value="${plan.startMonth || ''}" onchange="setDebtPlanStart(this.value)"></div>
+    </div>
+    ${r.shortfallMonths ? `<div class="alert danger" style="margin-top:14px;margin-bottom:0">⚠ Бюджета не хватает на минимальные платежи в ${r.shortfallMonths} мес. Это просрочка и штрафы.</div>` : ''}
+    ${payRows.length ? `<div class="dp-sub">В день зарплаты</div>
+      <div class="dp-hint">Сразу на долги, до любых трат:</div>
+      <div class="dp-chips">${payRows.map(p => `<div class="dp-chip"><b>${p.day}-го</b> ${fmt(p.amt)} <span>· ${esc(p.name)}</span></div>`).join('')}</div>` : ''}
+    <div class="dp-sub">Порядок погашения</div>
     ${debtRows}
-    <div style="font-size:12px;color:var(--accent2);margin:10px 0">С кредитки на дебетовую не переводить: на переводы льготный период не действует, проценты с первого дня плюс комиссия. Досрочно по кредиту — «уменьшить срок».</div>
-    <details><summary style="cursor:pointer;font-size:13px">Помесячный график (${r.rows.length} мес)</summary>
-      <table style="width:100%;font-size:12px;margin-top:8px;border-collapse:collapse"><thead><tr style="color:var(--muted)"><td>Месяц</td><td style="text-align:right">Платёж</td><td style="text-align:right">Осталось долга</td></tr></thead><tbody>${table}</tbody></table>
+    <div class="alert dp-note">С кредитки на дебетовую не переводить: на переводы льготный период не действует, проценты с первого дня плюс комиссия. Досрочно по кредиту — «уменьшить срок».</div>
+    <details class="dp-details"><summary>Помесячный график (${r.rows.length} мес)</summary>
+      <table class="dp-table"><thead><tr><th>Месяц</th><th>Платёж</th><th>Осталось долга</th></tr></thead><tbody>${table}</tbody></table>
     </details>`;
 }
 function setDebtPlanBudget(v) {
@@ -6881,10 +7006,10 @@ function renderCredits() {
       : (freq === 'semimonthly' ? 'Платёж (каждый из двух)'
       : (freq === 'biweekly' ? 'Платёж раз в 2 нед.' : 'Платёж в неделю'));
     const kindBadge = isRev
-      ? `<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#3a2f14;color:#ffcc66;font-size:10px;font-weight:600;margin-left:8px">🟡 Кредитка</span>`
-      : `<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#3a1a1a;color:#ff8080;font-size:10px;font-weight:600;margin-left:8px">🔴 Обязательный</span>`;
+      ? `<span class="badge badge-orange badge-inline">Кредитка</span>`
+      : `<span class="badge badge-red badge-inline">Обязательный</span>`;
     const pausedBadge = isPaused
-      ? `<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:#333;color:#aaa;font-size:10px;font-weight:600;margin-left:6px">⏸ На паузе</span>`
+      ? `<span class="badge badge-neutral badge-inline">⏸ На паузе</span>`
       : '';
     const cardOpacity = isPaused ? 'opacity:0.6' : '';
     const pauseBtn = isRev
@@ -7056,7 +7181,7 @@ function renderGoals() {
       }
 
       const pausedBadge = g.paused
-        ? '<span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:10px;background:#332a15;color:#ff9f4f;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">⏸ пауза</span>'
+        ? '<span class="badge badge-neutral badge-inline">⏸ пауза</span>'
         : '';
       const pauseBtn = g.paused
         ? `<button class="delete-btn" onclick="toggleGoalPause('${g.id}')" title="Возобновить цель" style="color:var(--accent)">▶</button>`
@@ -8788,6 +8913,7 @@ function renderHealthScore() {
     bar.setAttribute('stroke-dashoffset', CIRC);
     val.textContent = '—';
     grade.textContent = '—';
+    grade.className = 'health-grade';
     sub.textContent = 'Добавь доходы, расходы и кошельки — посчитаем индекс.';
     return;
   }
@@ -8795,17 +8921,18 @@ function renderHealthScore() {
   const s = res.score;
   bar.setAttribute('stroke-dashoffset', CIRC * (1 - s / 100));
   val.textContent = s;
-  let label, bg, col;
-  if (s >= 80) { label = 'Отлично'; bg = '#0f2d1f'; col = 'var(--accent)'; }
-  else if (s >= 60) { label = 'Хорошо'; bg = '#0f2d25'; col = 'var(--accent)'; }
-  else if (s >= 40) { label = 'Норма'; bg = '#2d1f0f'; col = '#ff9f4f'; }
-  else if (s >= 20) { label = 'Слабо'; bg = '#2d0f1f'; col = 'var(--accent2)'; }
-  else { label = 'Риск'; bg = '#2d0f1f'; col = 'var(--accent2)'; }
+  let label, tone, col;
+  if (s >= 80) { label = 'Отлично'; tone = 'good'; col = 'var(--good)'; }
+  else if (s >= 60) { label = 'Хорошо'; tone = 'good'; col = 'var(--good)'; }
+  else if (s >= 40) { label = 'Норма'; tone = 'warn'; col = 'var(--warn)'; }
+  else if (s >= 20) { label = 'Слабо'; tone = 'bad'; col = 'var(--accent2)'; }
+  else { label = 'Риск'; tone = 'bad'; col = 'var(--accent2)'; }
   bar.style.stroke = col;
   val.style.color = col;
   grade.textContent = label;
-  grade.style.background = bg;
-  grade.style.color = col;
+  grade.style.background = '';
+  grade.style.color = '';
+  grade.className = 'health-grade ' + tone;
 
   const c = res.components;
   const parts = [
